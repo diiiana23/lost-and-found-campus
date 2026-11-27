@@ -36,3 +36,6 @@ Rezultatul urmarit este un flux functional: publicare anunt, notificarea student
 Repository-ul va contine codul, scripturile si instructiunile de rulare.
 
 Pentru termenul din 21 decembrie, obiectivul este o versiune in mare parte functionala, cu aplicatia ruland local si dependintele necesare documentate. 
+
+## Documentatie
+[Specificatia functionala](Functionalitati.docx)
