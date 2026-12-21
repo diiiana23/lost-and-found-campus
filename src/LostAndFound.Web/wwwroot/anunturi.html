@@ -407,7 +407,7 @@
         }
       });
 
-      if (!item.isMine) {
+      if (item.canClaim) {
         const toggleButton = document.createElement("button");
         toggleButton.type = "button";
         toggleButton.textContent = "Revendica obiectul";
@@ -462,7 +462,7 @@
             sent = true;
             form.reset();
             form.hidden = true;
-            toggleButton.disabled = true;
+            toggleButton.hidden = true;
             feedback.textContent = "Revendicare trimisa!";
           } catch (error) {
             feedback.textContent = error.message;

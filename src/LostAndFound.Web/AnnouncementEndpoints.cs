@@ -98,7 +98,22 @@ public static class AnnouncementEndpoints
                     a.AuthorId,
                     a.CreatedAtUtc,
                     a.CategoryId,
-                    a.LocationId
+                    a.LocationId,
+                    (
+                        a.Type = 'Found'
+                        AND a.Status = 'Active'
+                        AND a.AuthorId <> $user
+                        AND NOT EXISTS(
+                            SELECT 1 FROM Claims mine
+                            WHERE mine.AnnouncementId = a.AnnouncementId
+                              AND mine.ApplicantId = $user
+                        )
+                        AND NOT EXISTS(
+                            SELECT 1 FROM Claims accepted
+                            WHERE accepted.AnnouncementId = a.AnnouncementId
+                              AND accepted.Status = 'Accepted'
+                        )
+                    ) AS CanClaim
                 FROM Announcements a
                 JOIN Categories c ON c.CategoryId = a.CategoryId
                 JOIN Locations l ON l.LocationId = a.LocationId
@@ -123,6 +138,11 @@ public static class AnnouncementEndpoints
             command.Parameters.AddWithValue(
                 "$offset", (currentPage - 1) * 20);
 
+            command.Parameters.AddWithValue(
+                "$user",
+                (object?)context.User.FindFirstValue(ClaimTypes.NameIdentifier)
+                    ?? DBNull.Value);
+
             var items = new List<object>();
 
             await using var reader = await command.ExecuteReaderAsync();
@@ -144,7 +164,8 @@ public static class AnnouncementEndpoints
                             ClaimTypes.NameIdentifier),
                     createdAtUtc = reader.GetString(9),
                     categoryId = reader.GetInt64(10),
-                    locationId = reader.GetInt64(11)
+                    locationId = reader.GetInt64(11),
+                    canClaim = reader.GetInt64(12) == 1
                 });
             }
 
