@@ -353,10 +353,13 @@ Au fost verificate:
 - corelarea trimiterii si procesarii prin identificatorul din loguri;
 - backupul si dezalocarea VM-ului.
 
-**Recrearea completa a infrastructurii de la zero ramane de verificat separat.** Functionarea scriptului de actualizare nu reprezinta validarea unei recreari complete.
+**Crearea infrastructurii si instalarea aplicatiei de la zero au fost verificate pe 21 decembrie 2026**, intr-un grup de resurse separat. Testul a inclus o baza noua, conturi noi, HTTPS, incarcare si vizualizare fotografie si notificare prin Service Bus. Resursele temporare au fost sterse dupa verificare.
+
+Raport si dovezi: [Testul de recreare](docs/validation/recreation.md). Restaurarea unui backup pe un VM nou ramane de verificat separat.
 
 ## Documentatie
 
 - [Specificatia functionala](Functionalitati.docx)
 - [Deployment, backup si administrare](scripts/README.md)
 - [Notificari prin Azure Service Bus](docs/servicebus.md)
+- [Raportul testului de recreare](docs/validation/recreation.md)

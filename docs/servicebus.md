@@ -68,7 +68,7 @@ bash scripts/06-queue.sh status
 bash scripts/06-queue.sh logs
 ```
 
-Statusul arata mesajele active si dead-letter din Azure, plus operatiile netrimise/neprocesate din SQLite. Logurile trebuie sa includa, pentru acelasi GUID, `trimisa in Service Bus` si `procesata`. Un contor active=0 singur nu demonstreaza procesarea; compara logurile, DB si UI. Verificarea end-to-end in Azure ramane de efectuat dupa primul deployment al acestei versiuni.
+Statusul arata mesajele active si dead-letter din Azure, plus operatiile netrimise/neprocesate din SQLite. Logurile trebuie sa includa, pentru acelasi GUID, `trimisa in Service Bus` si `procesata`. Un contor active=0 singur nu demonstreaza procesarea; compara logurile, DB si UI. Verificarea end-to-end in Azure a reusit pentru publicare, revendicare si acceptare pe instalatia principala. Pe 21 decembrie 2026, o instalatie noua a confirmat separat publicarea si notificarea unui al doilea cont prin propria coada Service Bus. [Raportul testului si logurile salvate](validation/recreation.md) documenteaza aceasta verificare. Testele locale pentru duplicate si erori folosesc un transport simulat; scenariile de eroare si DLQ nu au fost testate end-to-end in Azure.
 
 ## Erori si recuperare
 

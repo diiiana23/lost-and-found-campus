@@ -4,8 +4,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 die() { printf '%s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null || die "Lipseste comanda: $1"; }
-[[ -f "$SCRIPT_DIR/config.local.sh" ]] || die "Copiaza config.example.sh in config.local.sh."
-source "$SCRIPT_DIR/config.local.sh"
+# Configuratia alternativa se transmite ca prefix numai comenzilor de test.
+config_file="${LOSTFOUND_CONFIG_FILE:-$SCRIPT_DIR/config.local.sh}"
+[[ -f "$config_file" ]] || die "Nu gasesc configuratia: $config_file"
+source "$config_file"
 for setting in SUBSCRIPTION_ID RESOURCE_GROUP VM_REGION STORAGE_REGION VM_NAME VM_SIZE STORAGE_ACCOUNT DNS_LABEL ADMIN_USER SSH_KEY LE_EMAIL ADMIN_CIDR BACKUP_DIR; do
   [[ -n "${!setting:-}" ]] || die "Lipseste configuratia: $setting"
 done

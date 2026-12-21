@@ -1,0 +1,21 @@
+Dec 21 12:21:37 vm-lostfound-test-98f7f8cf systemd[1]: Started lostfound.service - Lost and Found Campus.
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]: warn: Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager[35]
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]:       No XML encryptor configured. Key {4ba58d51-22d9-46da-8527-522337c73b05} may be persisted to storage in unencrypted form.
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]: info: NotificationPublisher[0]
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]:       Notificari: mod ServiceBus
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]: info: Microsoft.Hosting.Lifetime[14]
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]:       Now listening on: http://127.0.0.1:5000
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]: info: Microsoft.Hosting.Lifetime[0]
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]:       Application started. Press Ctrl+C to shut down.
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]: info: Microsoft.Hosting.Lifetime[0]
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]:       Hosting environment: Production
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]: info: Microsoft.Hosting.Lifetime[0]
+Dec 21 12:21:38 vm-lostfound-test-98f7f8cf dotnet[3852]:       Content root path: /opt/lostfound-releases/20261221T122102Z-1943
+Dec 21 12:28:36 vm-lostfound-test-98f7f8cf dotnet[3852]: info: NotificationPublisher[0]
+Dec 21 12:28:36 vm-lostfound-test-98f7f8cf dotnet[3852]:       Notification 95d09ae4-4a62-4180-a6b8-9375aff7f4c1: trimisa in Service Bus
+Dec 21 12:28:36 vm-lostfound-test-98f7f8cf dotnet[3852]: info: NotificationConsumer[0]
+Dec 21 12:28:36 vm-lostfound-test-98f7f8cf dotnet[3852]:       Notification 95d09ae4-4a62-4180-a6b8-9375aff7f4c1: procesata; delivery 1
+Dec 21 12:28:48 vm-lostfound-test-98f7f8cf dotnet[3852]: info: Photos[0]
+Dec 21 12:28:48 vm-lostfound-test-98f7f8cf dotnet[3852]:       Fotografie: verific imaginea.
+Dec 21 12:28:48 vm-lostfound-test-98f7f8cf dotnet[3852]: info: Photos[0]
+Dec 21 12:28:48 vm-lostfound-test-98f7f8cf dotnet[3852]:       Fotografie: incep transferul catre Azure.

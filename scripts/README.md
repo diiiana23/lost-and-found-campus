@@ -15,7 +15,7 @@ Verifica `config.local.sh`: abonamentul Students, calea cheii existente, emailul
 
 Ai nevoie de Azure CLI autentificat (`az login`), SDK .NET 10, OpenSSH, curl, tar si sqlite3. Operatorul trebuie sa poata crea resurse si atribui roluri. Nu instala Azure CLI si nu face `az login` pe VM: aplicatia foloseste managed identity.
 
-## Acum: testeaza actualizarea VM-ului existent
+## Actualizarea VM-ului existent
 
 Prima conectare a fost facuta prin IP. Pentru scripturi, inregistreaza si numele DNS in known_hosts printr-o conectare manuala:
 
@@ -38,6 +38,17 @@ Nu da backupul ca argument la actualizare. Baza existenta si cheile sesiunilor r
 Se verifica schema/integritatea DB, raspunsul aplicatiei, 401 pentru API fara autentificare si raspunsul HTTPS public. Aceste verificari nu inlocuiesc testul in browser: login, anunt nou, incarcare fotografie, vizualizare din alt cont. Propagarea unui rol nou pentru Blob Storage poate dura.
 
 ## Recrearea infrastructurii
+
+Implicit, scripturile citesc `scripts/config.local.sh`. Pentru o instalatie separata, pregateste un fisier cu alte nume pentru grupul de resurse, VM, storage, DNS si namespace-ul Service Bus. Pastreaza-l in afara Git si transmite calea numai comenzilor pentru acel mediu:
+
+```bash
+LOSTFOUND_CONFIG_FILE="$HOME/Documents/lostfound-backups/config.recreate.sh" \
+bash scripts/01-provision.sh
+```
+
+Acelasi prefix este necesar pentru deployment, backup, status si loguri in mediul de test. Fara prefix, comenzile folosesc configuratia instalatiei originale. Nu exporta variabila global daca alternezi intre medii. Fisierul de configuratie nu creeaza resurse singur; acestea sunt create la rularea scriptului de provisionare. Numele globale trebuie sa fie disponibile.
+
+Pentru configuratia implicita:
 
 ```bash
 bash scripts/01-provision.sh
@@ -108,7 +119,9 @@ Stop foloseste `az vm deallocate`. Calculul nu mai este taxat in starea dealloca
 
 ## Limite si validare
 
-Pachetul a fost verificat local: sintaxa Bash, aplicarea patchului, compilarea configuratiei si initializarea/backupul SQLite. Compilarea a reusit cu un avertisment NU1900: verificarea online a vulnerabilitatilor NuGet nu a fost disponibila. Nu s-a executat un deployment cloud din aceste scripturi in timpul pregatirii. Prima executie pe VM-ul existent valideaza actualizarea; recrearea completa va trebui verificata separat cand decizi sa refaci infrastructura. Nu promite recreare testata pana nu ai parcurs-o.
+Au fost verificate compilarea, testele locale, backupul si actualizarea VM-ului existent. Pe 21 decembrie 2026, `01-provision.sh` si `02-deploy.sh` au fost executate pentru o instalatie noua intr-un grup separat. Au functionat HTTPS, inregistrarea conturilor, incarcarea si vizualizarea unei fotografii si livrarea unei notificari prin Service Bus. Grupul temporar a fost sters dupa test, iar inexistenta lui a fost confirmata cu `az group exists`.
+
+[Dovezi si pasi parcursi](../docs/validation/recreation.md). Testul a folosit o baza noua; restaurarea unui backup pe o VM noua si revenirea automata dupa un deployment esuat nu au fost testate prin acest scenariu.
 
 Documentatie actuala: [Azure CLI VM](https://learn.microsoft.com/cli/azure/vm/), [IP public](https://learn.microsoft.com/cli/azure/network/public-ip), [Certbot](https://certbot.eff.org/instructions?os=snap&ws=nginx).
 
