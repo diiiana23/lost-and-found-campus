@@ -265,9 +265,12 @@ public static class AnnouncementEndpoints
                 });
             }
 
+            using var transaction = db.BeginTransaction();
+
             var id = Guid.NewGuid().ToString();
 
             await using var command = db.CreateCommand();
+            command.Transaction = transaction;
 
             command.CommandText = """
                 INSERT INTO Announcements
@@ -307,6 +310,19 @@ public static class AnnouncementEndpoints
                 date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
             await command.ExecuteNonQueryAsync();
+
+            if (request.Type == "Found")
+            {
+                await FollowedLocationEndpoints.NotifyFollowersAsync(
+                    db,
+                    transaction,
+                    id,
+                    authorId,
+                    request.LocationId,
+                    title);
+            }
+
+            transaction.Commit();
 
             return Results.Json(new { id }, statusCode: 201);
         });

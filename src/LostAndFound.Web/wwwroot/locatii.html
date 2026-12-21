@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Locatii urmarite | Lost &amp; Found Campus</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f5f9;
+      color: #172033;
+      padding: 24px;
+      margin: 0;
+    }
+
+    main {
+      max-width: 650px;
+      margin: auto;
+      background: white;
+      padding: 24px;
+      border-radius: 12px;
+    }
+
+    label {
+      display: block;
+      padding: 10px 0;
+    }
+
+    input {
+      margin-right: 10px;
+    }
+
+    button {
+      font: inherit;
+      background: #2457d6;
+      color: white;
+      padding: 12px;
+      border: 0;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+    }
+
+    a {
+      color: #2457d6;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>Locatii urmarite</h1>
+
+    <p>
+      <a href="/">Contul meu</a> |
+      <a href="/notificari.html">Notificari</a>
+    </p>
+
+    <p>
+      Alege locatiile pentru care vrei notificari despre obiecte gasite.
+      Poti salva si fara nicio locatie selectata.
+    </p>
+
+    <form id="form" hidden>
+      <fieldset id="choices">
+        <legend>Locatii</legend>
+      </fieldset>
+
+      <p>
+        <button id="save" type="submit">
+          Salveaza preferintele
+        </button>
+      </p>
+    </form>
+
+    <p id="message" role="status">Se incarca...</p>
+  </main>
+
+  <script>
+    const el = id => document.getElementById(id);
+    let saving = false;
+
+    async function api(url, options = {}) {
+      const response = await fetch(url, {
+        cache: "no-store",
+        ...options
+      });
+
+      if (response.status === 401) {
+        location.replace("/");
+        throw new Error("Autentifica-te din nou.");
+      }
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+
+        throw new Error(
+          body.error || "Cererea nu a reusit."
+        );
+      }
+
+      return response.json();
+    }
+
+    async function start() {
+      try {
+        const data = await api("/api/followed-locations");
+
+        for (const item of data.items) {
+          const label = document.createElement("label");
+          const checkbox = document.createElement("input");
+
+          checkbox.type = "checkbox";
+          checkbox.name = "location";
+          checkbox.value = item.id;
+          checkbox.checked = item.isFollowed;
+
+          label.append(
+            checkbox,
+            document.createTextNode(item.name)
+          );
+
+          el("choices").append(label);
+        }
+
+        el("form").hidden = false;
+        el("message").textContent = "";
+      } catch (error) {
+        el("message").textContent = error.message;
+      }
+    }
+
+    el("form").addEventListener("submit", async event => {
+      event.preventDefault();
+
+      if (saving) return;
+
+      saving = true;
+      el("save").disabled = true;
+      el("choices").disabled = true;
+      el("message").textContent = "Se salveaza...";
+
+      try {
+        const locationIds = Array.from(
+          el("choices").querySelectorAll("input:checked"),
+          checkbox => Number(checkbox.value)
+        );
+
+        const { token } = await api("/api/auth/csrf");
+
+        const data = await api("/api/followed-locations", {
+          method: "PUT",
+
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-TOKEN": token
+          },
+
+          body: JSON.stringify({ locationIds })
+        });
+
+        el("message").textContent =
+          `Preferinte salvate. Locatii urmarite: ${data.count}.`;
+      } catch (error) {
+        el("message").textContent = error.message;
+      } finally {
+        saving = false;
+        el("save").disabled = false;
+        el("choices").disabled = false;
+      }
+    });
+
+    start();
+  </script>
+</body>
+</html>

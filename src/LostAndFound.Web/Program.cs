@@ -305,6 +305,7 @@ app.MapClaimEndpoints(connectionString);
 app.MapClaimDecisionEndpoints(connectionString);
 app.MapAnnouncementResolveEndpoints(connectionString);
 app.MapNotificationEndpoints(connectionString);
+app.MapFollowedLocationEndpoints(connectionString);
 
 app.Run();
 
