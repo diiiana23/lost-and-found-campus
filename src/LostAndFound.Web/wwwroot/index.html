@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lost &amp; Found Campus</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f3f5f9; color: #172033; margin: 0; padding: 32px 16px; }
+    main { max-width: 440px; margin: 32px auto; background: white; padding: 28px; border-radius: 16px; box-shadow: 0 8px 30px #17203312; }
+    h1 { margin-top: 0; }
+    label { display: block; margin-top: 16px; }
+    input, button { box-sizing: border-box; width: 100%; padding: 12px; margin-top: 8px; border-radius: 8px; font: inherit; }
+    input { border: 1px solid #cbd2df; }
+    button { background: #2457d6; color: white; border: 0; margin-top: 20px; cursor: pointer; }
+    button.secondary { background: #eaf0ff; color: #2457d6; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #message { line-height: 1.5; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Lost &amp; Found Campus</h1>
+  <p>Obiecte pierdute si gasite in facultate.</p>
+
+  <section id="guest" hidden>
+    <h2 id="formTitle">Autentificare</h2>
+    <form id="authForm">
+      <div id="nameField" hidden>
+        <label for="displayName">Nume afisat</label>
+        <input id="displayName" autocomplete="name" maxlength="100">
+      </div>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required maxlength="254">
+      <label for="password">Parola</label>
+      <input id="password" type="password" autocomplete="current-password" required maxlength="128">
+      <p id="passwordHint" hidden>Foloseste intre 12 si 128 de caractere.</p>
+      <button id="submitButton" type="submit">Intra in cont</button>
+    </form>
+    <button id="switchButton" class="secondary" type="button">Creeaza cont</button>
+  </section>
+
+  <section id="account" hidden>
+    <h2 id="welcome"></h2>
+    <p id="role"></p>
+    <button id="logoutButton" type="button">Deconectare</button>
+  </section>
+  <p id="message" role="status">Se verifica sesiunea...</p>
+</main>
+<script>
+  const el = (id) => document.getElementById(id);
+  let registering = false;
+  let busy = false;
+
+  function showGuest() {
+    el("guest").hidden = false;
+    el("account").hidden = true;
+  }
+
+  function setMode(value) {
+    registering = value;
+    el("formTitle").textContent = value ? "Creeaza cont" : "Autentificare";
+    el("nameField").hidden = !value;
+    el("displayName").required = value;
+    el("passwordHint").hidden = !value;
+    el("password").minLength = value ? 12 : 1;
+    el("password").autocomplete = value ? "new-password" : "current-password";
+    el("password").value = "";
+    el("submitButton").textContent = value ? "Creeaza cont" : "Intra in cont";
+    el("switchButton").textContent = value ? "Am deja cont" : "Creeaza cont";
+  }
+
+  function setBusy(value) {
+    busy = value;
+    for (const id of ["submitButton", "switchButton", "logoutButton"]) {
+      el(id).disabled = value;
+    }
+  }
+
+  async function post(url, data) {
+    // Cerem un token nou, inclusiv dupa schimbarea utilizatorului.
+    const tokenResponse = await fetch("/api/auth/csrf", { cache: "no-store" });
+    if (!tokenResponse.ok) throw new Error("Nu se poate verifica sesiunea. Reincarca pagina.");
+    const { token } = await tokenResponse.json();
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-CSRF-TOKEN": token },
+      body: JSON.stringify(data)
+    });
+    if (!response.ok) {
+      if (response.status === 401) throw new Error("Email sau parola incorecta ori sesiune expirata.");
+      if (response.status === 429) throw new Error("Prea multe incercari. Asteapta un minut.");
+      const details = await response.json().catch(() => ({}));
+      throw new Error(details.error || "Cererea nu a reusit. Incearca din nou.");
+    }
+    return response.json();
+  }
+
+  async function loadSession() {
+    const response = await fetch("/api/auth/me", { cache: "no-store" });
+    if (response.status === 401) { showGuest(); return false; }
+    if (!response.ok) throw new Error("Nu se poate verifica sesiunea.");
+    const user = await response.json();
+    el("guest").hidden = true;
+    el("account").hidden = false;
+    el("welcome").textContent = `Bine ai venit, ${user.displayName}!`;
+    el("role").textContent = `Rol: ${user.role}`;
+    return true;
+  }
+
+  el("switchButton").addEventListener("click", () => {
+    if (busy) return;
+    setMode(!registering);
+    el("message").textContent = "";
+  });
+
+  el("authForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    el("message").textContent = "Se verifica datele...";
+    try {
+      const data = { email: el("email").value, password: el("password").value };
+      if (registering) {
+        data.displayName = el("displayName").value;
+        await post("/api/auth/register", data);
+        setMode(false);
+        el("message").textContent = "Cont creat! Introdu parola pentru autentificare.";
+      } else {
+        await post("/api/auth/login", data);
+        const signedIn = await loadSession();
+        el("message").textContent = signedIn ? "Esti autentificat." : "Autentifica-te din nou.";
+      }
+    } catch (error) {
+      el("message").textContent = error instanceof TypeError
+        ? "Nu se poate contacta aplicatia. Verifica daca este pornita."
+        : error.message;
+    } finally {
+      el("password").value = "";
+      setBusy(false);
+    }
+  });
+
+  el("logoutButton").addEventListener("click", async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await post("/api/auth/logout", {});
+      el("authForm").reset();
+      setMode(false);
+      await loadSession();
+      el("message").textContent = "Te-ai deconectat.";
+    } catch (error) {
+      el("message").textContent = "Deconectarea nu a reusit. Reincarca pagina si incearca din nou.";
+    } finally { setBusy(false); }
+  });
+
+  setMode(false);
+  loadSession().then(() => { el("message").textContent = ""; }).catch(() => {
+    el("message").textContent = "Nu se poate verifica sesiunea. Reincarca pagina.";
+  });
+</script>
+</body>
+</html>
