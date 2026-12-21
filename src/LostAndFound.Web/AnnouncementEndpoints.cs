@@ -64,16 +64,32 @@ public static class AnnouncementEndpoints
             string? status,
             int? categoryId,
             int? locationId,
-            int? page) =>
+            int? page,
+            bool? mine,
+            string? publishedFrom,
+            string? publishedTo) =>
         {
             var currentPage = page ?? 1;
             var selectedStatus = status ?? "Active";
             
-            if (selectedStatus == "Hidden" &&
-              !context.User.IsInRole("Moderator"))
-          {
-            return Results.Forbid();
-          }
+            DateOnly? from = null;
+            DateOnly? to = null;
+            if (publishedFrom is not null)
+            {
+                if (!DateOnly.TryParseExact(publishedFrom, "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+                    return Results.BadRequest(new { error = "Data de inceput nu este valida." });
+                from = value;
+            }
+            if (publishedTo is not null)
+            {
+                if (!DateOnly.TryParseExact(publishedTo, "yyyy-MM-dd",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+                    return Results.BadRequest(new { error = "Data de sfarsit nu este valida." });
+                to = value;
+            }
+            if (from > to)
+                return Results.BadRequest(new { error = "Intervalul de publicare nu este valid." });
 
             if ((selectedStatus is not ("Active" or "Resolved" or "Hidden")) ||
               (type is not null && type is not ("Lost" or "Found")) ||
@@ -125,12 +141,19 @@ public static class AnnouncementEndpoints
                     ) AS CanClaim,
                     a.Status,
                     a.HiddenReason,
-                    (a.PhotoBlobName IS NOT NULL) AS HasPhoto
+                    (a.PhotoBlobName IS NOT NULL) AS HasPhoto,
+                    EXISTS(SELECT 1 FROM Claims accepted
+                        WHERE accepted.AnnouncementId = a.AnnouncementId
+                          AND accepted.Status = 'Accepted') AS HasAcceptedClaim
                 FROM Announcements a
                 JOIN Categories c ON c.CategoryId = a.CategoryId
                 JOIN Locations l ON l.LocationId = a.LocationId
                 JOIN Users u ON u.UserId = a.AuthorId
                 WHERE a.Status = $status
+                  AND ($mine = 0 OR a.AuthorId = $user)
+                  AND (a.Status <> 'Hidden' OR a.AuthorId = $user OR $moderator = 1)
+                  AND ($from IS NULL OR substr(a.CreatedAtUtc, 1, 10) >= $from)
+                  AND ($to IS NULL OR substr(a.CreatedAtUtc, 1, 10) <= $to)
                   AND ($type IS NULL OR a.Type = $type)
                   AND ($category IS NULL OR a.CategoryId = $category)
                   AND ($location IS NULL OR a.LocationId = $location)
@@ -156,6 +179,10 @@ public static class AnnouncementEndpoints
                     ?? DBNull.Value);
 
             command.Parameters.AddWithValue("$status", selectedStatus);
+            command.Parameters.AddWithValue("$mine", mine == true ? 1 : 0);
+            command.Parameters.AddWithValue("$moderator", context.User.IsInRole("Moderator") ? 1 : 0);
+            command.Parameters.AddWithValue("$from", (object?)from?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? DBNull.Value);
+            command.Parameters.AddWithValue("$to", (object?)to?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? DBNull.Value);
             var items = new List<object>();
 
             await using var reader = await command.ExecuteReaderAsync();
@@ -183,7 +210,8 @@ public static class AnnouncementEndpoints
                     hiddenReason = reader.IsDBNull(14)
                         ? null
                         : reader.GetString(14),
-                    hasPhoto = reader.GetInt64(15) == 1
+                    hasPhoto = reader.GetInt64(15) == 1,
+                    hasAcceptedClaim = reader.GetInt64(16) == 1
                 });
             }
 

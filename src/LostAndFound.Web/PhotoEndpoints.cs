@@ -254,6 +254,7 @@ public static class PhotoEndpoints
                   AND (
                       Status IN ('Active', 'Resolved')
                       OR $moderator = 1
+                      OR AuthorId = $viewer
                   );
                 """;
 
@@ -261,6 +262,9 @@ public static class PhotoEndpoints
             command.Parameters.AddWithValue(
                 "$moderator",
                 context.User.IsInRole("Moderator") ? 1 : 0);
+
+            command.Parameters.AddWithValue("$viewer",
+                (object?)context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? DBNull.Value);
 
             var name = await command.ExecuteScalarAsync(
                 context.RequestAborted) as string;

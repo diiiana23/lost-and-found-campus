@@ -82,6 +82,7 @@
   <main>
     <h1>Lost &amp; Found Campus</h1>
     <a href="/">Contul meu / Deconectare</a>
+    <p><a href="/anunturi.html?mine=true">Anunturile mele</a> | <a href="/anunturi.html">Toate anunturile</a></p>
     <p><a href="/notificari.html">Notificarile mele</a></p>
 
     <p id="message" role="status">Se verifica sesiunea...</p>
@@ -136,7 +137,7 @@
       </section>
 
       <section>
-        <h2>Anunturi</h2>
+        <h2 id="listHeading">Anunturi</h2>
 
         <form id="filters">
           <label for="filterStatus">Stare</label>
@@ -165,6 +166,12 @@
             </div>
           </div>
 
+          <div class="row">
+            <div><label for="publishedFrom">Publicate din (UTC)</label>
+              <input id="publishedFrom" type="date"></div>
+            <div><label for="publishedTo">Publicate pana la (UTC, inclusiv)</label>
+              <input id="publishedTo" type="date"></div>
+          </div>
           <button id="filterButton" type="submit">
             Aplica filtrele
           </button>
@@ -369,6 +376,12 @@
                   });
 
                   saved = true;
+                  if (status === "Accepted") {
+                    item.hasAcceptedClaim = true;
+                    if (!card.querySelector(".accepted-claim")) {
+                      card.append(createText("p", "Revendicare acceptata", "accepted-claim"));
+                    }
+                  }
 
                   feedback.textContent = status === "Accepted"
                     ? "Cerere acceptata. Anuntul ramane activ pana la predarea obiectului."
@@ -713,14 +726,17 @@
 
       try {
         const query = new URLSearchParams({
-          page: String(page)
+          page: String(page),
+          mine: String(new URLSearchParams(location.search).get("mine") === "true")
         });
 
         const filters = [
           ["filterStatus", "status"],
           ["filterType", "type"],
           ["filterCategory", "categoryId"],
-          ["filterLocation", "locationId"]
+          ["filterLocation", "locationId"],
+          ["publishedFrom", "publishedFrom"],
+          ["publishedTo", "publishedTo"]
         ];
 
         for (const [field, parameter] of filters) {
@@ -775,6 +791,9 @@
             )
           );
 
+          if (item.status === "Active" && item.hasAcceptedClaim) {
+            card.append(createText("p", "Revendicare acceptata", "accepted-claim"));
+          }
           if (item.status === "Hidden") {
             card.append(
               createText("p", "Motiv: " + item.hiddenReason)
@@ -887,7 +906,12 @@
         const user = await api("/api/auth/me");
         currentRole = user.role;
 
-        if (currentRole === "Moderator") {
+        const mineOnly = new URLSearchParams(location.search).get("mine") === "true";
+        if (mineOnly) {
+          document.title = "Anunturile mele | Lost & Found Campus";
+          el("listHeading").textContent = "Anunturile mele";
+        }
+        if (currentRole === "Moderator" || mineOnly) {
           el("filterStatus").add(new Option("Ascunse", "Hidden"));
         }
 
