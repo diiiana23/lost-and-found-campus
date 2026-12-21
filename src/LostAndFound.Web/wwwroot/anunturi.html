@@ -280,6 +280,7 @@
       feedback.setAttribute("role", "status");
 
       const claimsList = document.createElement("div");
+      let decisionBusy = false;
       const viewButton = document.createElement("button");
 
       viewButton.type = "button";
@@ -318,6 +319,76 @@
             ),
             createText("p", claim.details, "description")
           );
+
+          if (item.isMine && claim.status === "Pending") {
+            const buttons = [];
+
+            for (const [label, status] of [
+              ["Accepta", "Accepted"],
+              ["Respinge", "Rejected"]
+            ]) {
+              const button = document.createElement("button");
+
+              button.type = "button";
+              button.textContent = label;
+              buttons.push(button);
+
+              button.addEventListener("click", async () => {
+                if (decisionBusy) return;
+
+                decisionBusy = true;
+                viewButton.disabled = true;
+
+                for (const current of buttons) {
+                  current.disabled = true;
+                }
+
+                feedback.textContent = "Se salveaza decizia...";
+                let saved = false;
+
+                try {
+                  const { token } = await api("/api/auth/csrf");
+
+                  await api(`/api/claims/${claim.id}/decision`, {
+                    method: "PUT",
+
+                    headers: {
+                      "Content-Type": "application/json",
+                      "X-CSRF-TOKEN": token
+                    },
+
+                    body: JSON.stringify({ status })
+                  });
+
+                  saved = true;
+
+                  feedback.textContent = status === "Accepted"
+                    ? "Cerere acceptata. Anuntul ramane activ pana la predarea obiectului."
+                    : "Cerere respinsa.";
+                } catch (error) {
+                  feedback.textContent = error.message;
+                }
+
+                try {
+                  await showClaims();
+                } catch {
+                  if (saved) {
+                    feedback.textContent =
+                      "Decizia a fost salvata. Reincarca pagina pentru actualizarea listei.";
+                  }
+                } finally {
+                  decisionBusy = false;
+                  viewButton.disabled = false;
+
+                  for (const current of buttons) {
+                    current.disabled = false;
+                  }
+                }
+              });
+
+              entry.append(button);
+            }
+          }
 
           claimsList.append(entry);
         }

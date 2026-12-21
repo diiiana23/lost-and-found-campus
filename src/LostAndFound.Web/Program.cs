@@ -302,6 +302,7 @@ app.MapPost("/api/auth/logout", async (HttpContext context) =>
 app.MapAnnouncementEndpoints(connectionString);
 app.MapAnnouncementEditEndpoints(connectionString);
 app.MapClaimEndpoints(connectionString);
+app.MapClaimDecisionEndpoints(connectionString);
 
 app.Run();
 
