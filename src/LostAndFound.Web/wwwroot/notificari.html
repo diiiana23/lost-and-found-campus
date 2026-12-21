@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notificari | Lost &amp; Found Campus</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f5f9;
+      color: #172033;
+      margin: 0;
+      padding: 24px;
+    }
+
+    main {
+      max-width: 800px;
+      margin: auto;
+    }
+
+    article {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      margin: 16px 0;
+      overflow-wrap: anywhere;
+    }
+
+    article.unread {
+      border-left: 5px solid #2457d6;
+    }
+
+    button {
+      font: inherit;
+      background: #2457d6;
+      color: white;
+      border: 0;
+      border-radius: 7px;
+      padding: 12px;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    a {
+      color: #2457d6;
+    }
+
+    nav, .pagination {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .pagination {
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>Notificari</h1>
+
+    <nav>
+      <a href="/">Contul meu</a>
+      <a href="/anunturi.html">Anunturi</a>
+    </nav>
+
+    <p id="message" role="status">Se incarca...</p>
+    <p id="unreadCount"></p>
+
+    <div id="list"></div>
+
+    <div class="pagination">
+      <button id="previous" type="button" disabled>
+        Pagina anterioara
+      </button>
+
+      <button id="next" type="button" disabled>
+        Pagina urmatoare
+      </button>
+    </div>
+
+    <p id="pageLabel"></p>
+  </main>
+
+  <script>
+    const el = id => document.getElementById(id);
+
+    let page = 1;
+    let busy = false;
+
+    async function api(url, options = {}) {
+      const response = await fetch(url, {
+        cache: "no-store",
+        ...options
+      });
+
+      if (response.status === 401) {
+        location.replace("/");
+        throw new Error("Autentifica-te din nou.");
+      }
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+
+        throw new Error(
+          body.error || "Cererea nu a reusit."
+        );
+      }
+
+      return response.json();
+    }
+
+    function text(tag, value) {
+      const element = document.createElement(tag);
+      element.textContent = value;
+      return element;
+    }
+
+    async function render() {
+      const data = await api("/api/notifications?page=" + page);
+
+      el("list").replaceChildren();
+
+      el("unreadCount").textContent =
+        `Necitite: ${data.unreadCount}`;
+
+      for (const item of data.items) {
+        const card = document.createElement("article");
+
+        if (!item.isRead) {
+          card.classList.add("unread");
+        }
+
+        card.append(
+          text("strong", item.isRead ? "Citita" : "Necitita"),
+          text("p", item.message),
+          text(
+            "p",
+            new Date(item.createdAtUtc).toLocaleString("ro-RO")
+          )
+        );
+
+        if (!item.isRead) {
+          const button = document.createElement("button");
+
+          button.type = "button";
+          button.textContent = "Marcheaza ca citita";
+
+          button.addEventListener("click", async () => {
+            if (busy) return;
+
+            busy = true;
+            button.disabled = true;
+
+            el("previous").disabled = true;
+            el("next").disabled = true;
+
+            let saved = false;
+
+            try {
+              const { token } = await api("/api/auth/csrf");
+
+              await api(`/api/notifications/${item.id}/read`, {
+                method: "PUT",
+                headers: {
+                  "X-CSRF-TOKEN": token
+                }
+              });
+
+              saved = true;
+
+              await render();
+            } catch (error) {
+              el("message").textContent = saved
+                ? "Notificarea a fost marcata ca citita. Reincarca pagina pentru actualizare."
+                : error.message;
+            } finally {
+              busy = false;
+              button.disabled = false;
+            }
+          });
+
+          card.append(button);
+        }
+
+        el("list").append(card);
+      }
+
+      el("message").textContent = data.items.length
+        ? ""
+        : "Nu ai notificari pe aceasta pagina.";
+
+      el("pageLabel").textContent = `Pagina ${data.page}`;
+      el("previous").disabled = page === 1;
+      el("next").disabled = !data.hasMore;
+    }
+
+    async function load() {
+      if (busy) return;
+
+      busy = true;
+
+      el("previous").disabled = true;
+      el("next").disabled = true;
+      el("message").textContent = "Se incarca...";
+
+      try {
+        await render();
+      } catch (error) {
+        el("message").textContent = error.message;
+      } finally {
+        busy = false;
+      }
+    }
+
+    el("previous").addEventListener("click", () => {
+      if (!busy && page > 1) {
+        page--;
+        load();
+      }
+    });
+
+    el("next").addEventListener("click", () => {
+      if (!busy) {
+        page++;
+        load();
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>
