@@ -303,6 +303,7 @@ app.MapAnnouncementEndpoints(connectionString);
 app.MapAnnouncementEditEndpoints(connectionString);
 app.MapClaimEndpoints(connectionString);
 app.MapClaimDecisionEndpoints(connectionString);
+app.MapAnnouncementResolveEndpoints(connectionString);
 
 app.Run();
 

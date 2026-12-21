@@ -61,22 +61,25 @@ public static class AnnouncementEndpoints
         api.MapGet("/announcements", async (
             HttpContext context,
             string? type,
+            string? status,
             int? categoryId,
             int? locationId,
             int? page) =>
         {
             var currentPage = page ?? 1;
+            var selectedStatus = status ?? "Active";
 
-            if ((type is not null && type is not ("Lost" or "Found")) ||
-                categoryId is <= 0 ||
-                locationId is <= 0 ||
-                currentPage is < 1 or > 10000)
+            if ((selectedStatus is not ("Active" or "Resolved")) ||
+                (type is not null && type is not ("Lost" or "Found")) ||
+              categoryId is <= 0 ||
+              locationId is <= 0 ||
+              currentPage is < 1 or > 10000)
+          {
+            return Results.BadRequest(new
             {
-                return Results.BadRequest(new
-                {
-                    error = "Filtrele nu sunt valide."
-                });
-            }
+              error = "Filtrele nu sunt valide."
+            });
+          }
 
             context.Response.Headers.CacheControl = "no-store";
 
@@ -113,12 +116,13 @@ public static class AnnouncementEndpoints
                             WHERE accepted.AnnouncementId = a.AnnouncementId
                               AND accepted.Status = 'Accepted'
                         )
-                    ) AS CanClaim
+                    ) AS CanClaim,
+                    a.Status
                 FROM Announcements a
                 JOIN Categories c ON c.CategoryId = a.CategoryId
                 JOIN Locations l ON l.LocationId = a.LocationId
                 JOIN Users u ON u.UserId = a.AuthorId
-                WHERE a.Status = 'Active'
+                WHERE a.Status = $status
                   AND ($type IS NULL OR a.Type = $type)
                   AND ($category IS NULL OR a.CategoryId = $category)
                   AND ($location IS NULL OR a.LocationId = $location)
@@ -143,6 +147,7 @@ public static class AnnouncementEndpoints
                 (object?)context.User.FindFirstValue(ClaimTypes.NameIdentifier)
                     ?? DBNull.Value);
 
+            command.Parameters.AddWithValue("$status", selectedStatus);
             var items = new List<object>();
 
             await using var reader = await command.ExecuteReaderAsync();
@@ -165,7 +170,8 @@ public static class AnnouncementEndpoints
                     createdAtUtc = reader.GetString(9),
                     categoryId = reader.GetInt64(10),
                     locationId = reader.GetInt64(11),
-                    canClaim = reader.GetInt64(12) == 1
+                    canClaim = reader.GetInt64(12) == 1,
+                    status = reader.GetString(13)
                 });
             }
 

@@ -135,9 +135,14 @@
       </section>
 
       <section>
-        <h2>Anunturi active</h2>
+        <h2>Anunturi</h2>
 
         <form id="filters">
+          <label for="filterStatus">Stare</label>
+          <select id="filterStatus">
+            <option value="Active">Active</option>
+            <option value="Resolved">Rezolvate</option>
+          </select>
           <div class="row">
             <div>
               <label for="filterType">Tip</label>
@@ -320,7 +325,7 @@
             createText("p", claim.details, "description")
           );
 
-          if (item.isMine && claim.status === "Pending") {
+          if (item.isMine && item.status === "Active" && claim.status === "Pending") {
             const buttons = [];
 
             for (const [label, status] of [
@@ -487,6 +492,50 @@
       card.append(area);
     }
 
+    function addResolveControl(card, item) {
+      if (!item.isMine || item.status !== "Active") return;
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Marcheaza ca rezolvat";
+
+      button.addEventListener("click", async () => {
+        if (button.disabled || saving || loading) return;
+
+        if (!confirm("Confirmi ca obiectul a fost recuperat / predat?")) {
+          return;
+        }
+
+        button.disabled = true;
+
+        try {
+          const { token } = await api("/api/auth/csrf");
+
+          await api(`/api/announcements/${item.id}/resolve`, {
+            method: "PUT",
+            headers: {
+              "X-CSRF-TOKEN": token
+            }
+          });
+
+          if (editingId === item.id) {
+            resetEditor();
+          }
+
+          el("message").textContent =
+            "Anunt rezolvat. Il poti vedea alegand starea Rezolvate.";
+
+          await loadList();
+        } catch (error) {
+          el("message").textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      card.append(button);
+    }
+
     async function loadList() {
       if (loading) return;
 
@@ -503,6 +552,7 @@
         });
 
         const filters = [
+          ["filterStatus", "status"],
           ["filterType", "type"],
           ["filterCategory", "categoryId"],
           ["filterLocation", "locationId"]
@@ -536,7 +586,7 @@
             createText("p", item.description, "description")
           );
 
-          if (item.isMine) {
+          if (item.isMine && item.status === "Active") {
             const editButton = document.createElement("button");
 
             editButton.type = "button";
@@ -549,6 +599,14 @@
             card.append(editButton);
           }
 
+          card.append(
+            createText(
+              "p",
+              "Stare: " + (item.status === "Resolved" ? "Rezolvat" : "Activ")
+            )
+          );
+
+          addResolveControl(card, item);
           addClaimControls(card, item);
           el("list").append(card);
         }
