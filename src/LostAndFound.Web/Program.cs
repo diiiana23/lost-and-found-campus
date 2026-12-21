@@ -8,13 +8,25 @@ using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 using Azure.Identity;
 using Azure.Storage.Blobs;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var databasePath = Path.Combine(
-    builder.Environment.ContentRootPath,
-    "App_Data",
-    "lostfound.db");
+var databasePath = builder.Configuration["Database:Path"]
+    ?? Path.Combine(
+        builder.Environment.ContentRootPath,
+        "App_Data",
+        "lostfound.db");
+
+var dataProtectionPath = builder.Configuration["DataProtection:Path"];
+
+if (!string.IsNullOrWhiteSpace(dataProtectionPath))
+{
+    builder.Services.AddDataProtection()
+        .SetApplicationName("LostAndFound")
+        .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath));
+}
 
 var connectionString = new SqliteConnectionStringBuilder
 {
@@ -95,7 +107,18 @@ builder.Services.AddSingleton(new BlobContainerClient(
     storageCredential,
     blobOptions));
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders =
+        ForwardedHeaders.XForwardedFor |
+        ForwardedHeaders.XForwardedProto;
+
+    options.ForwardLimit = 1;
+});
+
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 app.UseRateLimiter();
 app.UseAuthentication();
