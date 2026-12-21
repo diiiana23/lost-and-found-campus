@@ -1,41 +1,362 @@
 # Lost & Found Campus
-Platforma web pentru gestionarea obiectelor pierdute si gasite in campus.
 
-## Problema si obiectivul
-Informatiile despre obiectele pierdute sau gasite in campus sunt distribuite frecvent in grupuri si mesaje separate, fiind dificil de urmarit. Astfel, proiectul propune o aplicatie web care centralizeaza anunturile si permite revendicarea obiectelor, urmarirea recuperarii lor si notificarea studentilor interesati. Aplicatia va utiliza serviciile Microsoft Azure.
+Aplicatie web pentru gestionarea obiectelor pierdute si gasite in campusul Facultatii de Matematica si Informatica, Universitatea din Bucuresti.
 
-## Utilizatori si functionalitati
-Aplicatia va avea doua roluri: **student** si **moderator**.
+Platforma centralizeaza anunturile, permite revendicarea obiectelor si trimite notificari despre obiectele gasite in locatiile urmarite si despre evolutia revendicarilor.
 
-Studentii autentificati vor putea publica anunturi cu titlu, descriere, categorie, tip (pierdut/gasit), locatie, data si o fotografie optionala. Vor putea consulta si filtra anunturile dupa tip, categorie, data si locatie, precum si modifica propriile anunturi.
+**Aplicatia publicata:** https://lostfound-diana23.austriaeast.cloudapp.azure.com/
 
-Locatiile vor fi predefinite. Fiecare student va putea selecta si modifica lista locatiilor urmarite. La publicarea unui anunt de tip „gasit” intr-o locatie urmarita, studentul va primi o notificare in aplicatie.
+Site-ul este disponibil cand masina virtuala este pornita. In afara sesiunilor de lucru si demonstratie, VM-ul poate fi dezalocat pentru reducerea consumului de credit Azure.
 
-Pentru un obiect gasit, studentul va putea trimite o revendicare cu detalii justificative. Autorul anuntului va accepta sau respinge cererea, iar solicitantul va fi notificat. Acceptarea unei revendicari va inchide celelalte cereri pentru acel obiect. Dupa recuperare, anuntul va deveni „rezolvat” si nu va mai accepta revendicari.
+## Functionalitati
 
-Moderatorul va putea ascunde anunturile nepotrivite si consulta revendicarile pentru verificare.
+### Student
 
-## Arhitectura propusa
-- **C# / ASP.NET Core si Azure App Service:** aplicatia web si API-ul.
-- **Azure SQL Database:** anunturi, revendicari, locatii, preferinte si notificari.
-- **Azure Blob Storage:** fotografiile asociate anunturilor.
-- **Azure Service Bus si Azure Functions:** procesarea asincrona a notificarilor pentru locatiile urmarite si deciziile asupra revendicarilor.
+Un student autentificat poate:
 
-Mesajele vor contine identificatori, fara fotografii sau secrete. Procesarea repetata a unui mesaj nu va crea notificari duplicate.
+- publica anunturi de tip **Pierdut** sau **Gasit**;
+- completa titlul, descrierea, categoria, locatia si data pierderii/gasirii;
+- adauga o fotografie optionala, in format JPEG sau PNG;
+- filtra anunturile dupa stare, tip, categorie, locatie si intervalul datei publicarii;
+- consulta pagina **Anunturile mele**;
+- modifica propriile anunturi active;
+- revendica un obiect gasit de alt utilizator;
+- accepta sau respinge revendicarile primite la propriile anunturi;
+- marca propriul anunt ca rezolvat dupa recuperarea obiectului;
+- selecta si modifica locatiile urmarite;
+- consulta propriile notificari si le poate marca drept citite.
 
-## Securitate si networking
-Aplicatia va include autentificare si autorizare in backend, pe baza rolului si a proprietarului anuntului. Detaliile revendicarilor vor fi accesibile doar solicitantului, autorului anuntului si moderatorului. Mecanismul concret de login va fi stabilit in etapa de implementare.
+Aplicatia include **6 categorii** si **19 locatii predefinite**. Intervalul datei publicarii este interpretat in UTC, iar ziua finala este inclusa.
 
-Comunicarea publica va utiliza HTTPS. Baza de date va avea accesul public dezactivat, iar backendul o va accesa prin VNet Integration, Private Endpoint si Private DNS. Accesul la fotografii va fi controlat prin backend. Pentru accesul la serviciile Azure se vor folosi Managed Identity si permisiuni limitate, unde sunt suportate. Secretele necesare vor fi pastrate in afara repository-ului.
+### Moderator
 
-## Deployment, observabilitate si rezultat
-Crearea si configurarea resurselor, publicarea aplicatiei si stergerea infrastructurii de dezvoltare vor fi scriptate cu Azure CLI. Logurile si Application Insights vor permite urmarirea erorilor si a procesarii notificarilor.
+Moderatorul poate, suplimentar:
 
-Rezultatul urmarit este un flux functional: publicare anunt, notificarea studentilor interesati, revendicare, decizie si inchidere dupa recuperare. 
+- ascunde anunturile nepotrivite, cu precizarea motivului;
+- consulta revendicarile pentru verificare.
 
-Repository-ul va contine codul, scripturile si instructiunile de rulare.
+Inregistrarea creeaza exclusiv conturi **Student**. Rolul de moderator este acordat administrativ, nu poate fi ales la inregistrare.
 
-Pentru termenul din 21 decembrie, obiectivul este o versiune in mare parte functionala, cu aplicatia ruland local si dependintele necesare documentate. 
+## Anunturi si revendicari
+
+Tipul anuntului, **Pierdut/Gasit**, este separat de starea sa:
+
+| Stare | Comportament |
+| --- | --- |
+| Activ | Permite operatiile corespunzatoare anuntului. |
+| Rezolvat | Obiectul a fost recuperat; nu mai accepta revendicari. |
+| Ascuns | Anuntul a fost retras de moderator; ramane accesibil autorului si moderatorului, impreuna cu motivul. |
+
+Un utilizator poate trimite o singura revendicare pentru acelasi anunt. Detaliile justificative sunt vizibile numai solicitantului, autorului anuntului si moderatorului.
+
+Acceptarea unei revendicari:
+
+- inchide celelalte revendicari in asteptare;
+- blocheaza cererile noi;
+- afiseaza mentiunea **Revendicare acceptata**;
+- pastreaza anuntul activ pana la recuperarea efectiva a obiectului.
+
+Autorul marcheaza ulterior anuntul ca rezolvat. Rezolvarea sau ascunderea anuntului inchide revendicarile ramase in asteptare.
+
+## Arhitectura implementata
+
+| Componenta | Implementare |
+| --- | --- |
+| Aplicatie web si API | C# / ASP.NET Core 10, cu pagini HTML si JavaScript |
+| Compute | Azure Virtual Machine, Ubuntu 24.04 LTS |
+| Publicare HTTPS | Nginx si certificat Let's Encrypt, gestionat prin Certbot |
+| Date relationale | SQLite, pe discul VM-ului |
+| Fotografii | Azure Blob Storage, container privat |
+| Mesagerie | Azure Service Bus Basic, coada `notifications` |
+| Procesare asincrona | Publisher si consumer care ruleaza in fundal in aplicatia de pe VM |
+| Acces la serviciile Azure | System-assigned Managed Identity |
+| Gestionarea aplicatiei | Serviciu Linux `systemd` |
+| Deployment | Scripturi Bash si Azure CLI |
+
+Nginx primeste cererile publice HTTPS si le transmite catre aplicatia ASP.NET Core, care asculta numai pe `127.0.0.1:5000`.
+
+Baza SQLite este pastrata separat de versiunile de cod:
+
+```text
+/var/lib/lostfound/lostfound.db
+```
+
+Fiecare deployment instaleaza codul intr-un director nou:
+
+```text
+/opt/lostfound-releases/<release>
+```
+
+## Procesarea notificarilor
+
+Aplicatia genereaza notificari:
+
+- la publicarea unui obiect gasit intr-o locatie urmarita;
+- la primirea unei revendicari pentru propriul anunt;
+- la acceptarea, respingerea sau inchiderea unei revendicari;
+- la ascunderea propriului anunt de catre moderator.
+
+Autorul nu este notificat pentru propriul anunt nou. Editarea unui anunt nu retrimite notificarea initiala.
+
+### Outbox si Service Bus
+
+1. Operatia de business si notificarea de trimis sunt salvate in aceeasi tranzactie SQLite, folosind tabela `NotificationOutbox`.
+2. Publisher-ul trimite mesajul catre Azure Service Bus.
+3. Mesajul contine numai versiunea contractului si identificatorul notificarii, fara fotografii, textul notificarii sau secrete.
+4. Consumer-ul primeste mesajul in modul **Peek-Lock**.
+5. Notificarea si inregistrarea din `ProcessedOperations` sunt salvate in aceeasi tranzactie.
+6. Mesajul este confirmat prin **Complete** dupa salvarea rezultatului.
+
+O trimitere neconfirmata este reincercata cu acelasi identificator. Procesarea repetata nu creeaza notificari duplicate si nu reseteaza starea unei notificari deja citite.
+
+Mesajele cu un contract invalid sau care nu pot fi procesate sunt gestionate prin **dead-letter queue**. Idempotenta este implementata in aplicatie si SQLite.
+
+Detalii: [Procesarea notificarilor](docs/servicebus.md).
+
+## Securitate
+
+- Autentificare cu email si parola, folosind cookie de sesiune.
+- Parole stocate ca hash prin `PasswordHasher`, nu in clar.
+- Cookie-uri `HttpOnly`, `SameSite=Strict` si `Secure` in Production.
+- Protectie antiforgery pentru cererile API care modifica date.
+- Limitarea frecventei cererilor de autentificare.
+- Verificarea drepturilor in backend pentru fiecare operatie protejata.
+- Restrictionarea accesului la revendicari si notificari dupa utilizator.
+- SQLite este un fisier local protejat prin permisiuni Linux, fara endpoint public de baza de date.
+- Aplicatia ruleaza sub utilizatorul de sistem dedicat `lostfound`.
+- Fotografiile sunt accesate prin backend, dintr-un container privat.
+- Fotografiile incarcate sunt validate si re-encodate cu SkiaSharp.
+- Accesul VM-ului la Blob Storage si Service Bus foloseste Managed Identity.
+- Rolurile Service Bus Data Sender si Data Receiver sunt limitate la coada aplicatiei.
+- Autentificarea prin chei partajate este dezactivata pentru storage si namespace-ul Service Bus.
+- Porturile web publice sunt 80 si 443; accesul SSH este restrictionat la adresa IP configurata.
+- Portul intern 5000 nu este expus public.
+
+Cheile SSH, bazele de date, backupurile si configuratia locala nu se includ in repository.
+
+## Structura proiectului
+
+```text
+src/LostAndFound.Web/       Aplicatia ASP.NET Core si interfata web
+sql/sqlite/                Schema, date initiale si migrari SQLite
+scripts/                   Provisionare, deployment, backup si administrare
+tests/NotificationChecks/  Teste pentru procesarea notificarilor
+docs/servicebus.md         Fluxul de mesagerie si recuperarea dupa erori
+Functionalitati.docx       Specificatia functionala
+```
+
+## Rulare locala
+
+### Cerinte
+
+- .NET SDK 10;
+- SQLite CLI;
+- Azure CLI, pentru accesul local la fotografiile din Azure;
+- Python 3, pentru testele HTTP;
+- un cont Azure cu acces la containerul de fotografii, daca se testeaza imaginile.
+
+Comenzile se executa din radacina repository-ului.
+
+Pentru o clona noua:
+
+```bash
+git clone https://github.com/diiiana23/lost-and-found-campus.git
+cd lost-and-found-campus
+dotnet restore src/LostAndFound.Web
+```
+
+### Initializarea bazei locale
+
+Urmatoarea secventa creeaza baza numai daca fisierul nu exista deja:
+
+```bash
+mkdir -p src/LostAndFound.Web/App_Data
+
+LOCAL_DB="src/LostAndFound.Web/App_Data/lostfound.db"
+
+if [ ! -e "$LOCAL_DB" ]; then
+  cat sql/sqlite/01-schema.sql \
+      sql/sqlite/02-seed.sql \
+      sql/sqlite/03-auth.sql |
+    sqlite3 -bail "$LOCAL_DB"
+else
+  echo "Baza locala exista deja; este pastrata."
+fi
+```
+
+Migrarea aditiva `04-notification-outbox.sql` este aplicata automat la pornirea aplicatiei.
+
+Pentru acces la fotografiile din Azure, autentifica-te cu un cont care are rolul necesar pe storage:
+
+```bash
+az login
+```
+
+Porneste aplicatia:
+
+```bash
+dotnet run --project src/LostAndFound.Web
+```
+
+Adresa locala:
+
+```text
+http://localhost:5227
+```
+
+In Development, notificarile sunt procesate implicit de un worker local, fara Service Bus. Pe VM, in Production, sunt procesate prin Azure Service Bus.
+
+**Datele locale si datele de pe VM sunt separate.** Daca ambele medii folosesc acelasi container Blob Storage, inlocuirea unei fotografii intr-un mediu poate lasa in celalalt o referinta catre fisierul vechi. Pentru medii independente, configureaza containere separate prin `Storage:ContainerUri`.
+
+## Teste automate
+
+Compilare:
+
+```bash
+dotnet build src/LostAndFound.Web
+```
+
+Verificarea procesarii notificarilor:
+
+```bash
+dotnet run --project tests/NotificationChecks
+```
+
+Testele verifica migrarea, rollback-ul outbox-ului, retrimiterea dupa o confirmare pierduta, pastrarea `MessageId`, duplicatele, atomicitatea si validarea contractului JSON. Transportul este simulat; testul nu trimite mesaje Azure.
+
+Teste HTTP pentru functionalitati si autorizare:
+
+```bash
+python3 scripts/test-announcements.py
+```
+
+Acestea verifica lista proprie, filtrele, anunturile ascunse, revendicarile, protectia CSRF, accesul intre conturi si notificarile locale asincrone.
+
+Testele folosesc baze temporare, fara a modifica baza utilizatorului sau datele de pe VM.
+
+## Deployment in Azure
+
+Configuratia se pastreaza in:
+
+```text
+scripts/config.local.sh
+```
+
+Pentru o clona noua, creeaza fisierul pornind de la exemplu:
+
+```bash
+cp scripts/config.example.sh scripts/config.local.sh
+```
+
+Completeaza abonamentul, numele resurselor, regiunile, calea cheii SSH, IP-ul administratorului si directorul de backup. Nu suprascrie o configuratie locala existenta.
+
+| Script | Rol |
+| --- | --- |
+| `01-provision.sh` | Creeaza sau configureaza infrastructura si apeleaza configurarea Service Bus |
+| `02-deploy.sh` | Publica pentru Linux x64 si instaleaza o versiune noua pe VM |
+| `03-backup.sh` | Salveaza baza SQLite si cheile Data Protection |
+| `04-vm.sh` | Afiseaza starea, porneste sau dezaloca VM-ul |
+| `05-servicebus.sh` | Configureaza namespace-ul Basic, coada si rolurile VM-ului |
+| `06-queue.sh` | Afiseaza starea cozii, logurile si permite reprogamarea operatiilor neprocesate |
+| `install-vm.sh` | Configureaza serviciul pe VM; este apelat automat de deployment |
+
+Pentru actualizarea unei instalari existente:
+
+```bash
+bash scripts/04-vm.sh start
+```
+
+Dupa pornirea VM-ului si disponibilitatea SSH:
+
+```bash
+bash scripts/03-backup.sh
+```
+
+Daca backupul reuseste:
+
+```bash
+bash scripts/02-deploy.sh
+```
+
+Deployment-ul pastreaza baza existenta, aplica migrarea aditiva si verifica raspunsul aplicatiei si accesul HTTPS.
+
+Pentru o infrastructura noua, consulta procedura completa din [documentatia de deployment](scripts/README.md), inclusiv verificarea amprentei SSH, configurarea Service Bus si restaurarea datelor.
+
+Resursele folosesc abonamentul **Azure for Students**. Disponibilitatea regiunilor si a dimensiunilor VM depinde de politicile si cotele abonamentului.
+
+## Monitorizare si diagnostic
+
+Aplicatia scrie loguri in jurnalul serviciului `systemd`.
+
+Din terminalul local, cu VM-ul pornit:
+
+```bash
+bash scripts/06-queue.sh status
+bash scripts/06-queue.sh logs
+```
+
+Pentru o notificare procesata prin Azure, logurile includ acelasi identificator in ambele etape:
+
+```text
+Notification <id>: trimisa in Service Bus
+Notification <id>: procesata; delivery 1
+```
+
+Comanda de status afiseaza:
+
+- mesajele active si mesajele din dead-letter queue;
+- operatiile outbox netrimise;
+- operatiile inca neprocesate.
+
+Un contor gol nu demonstreaza singur procesarea. Verificarea combina logurile, contoarele si notificarea afisata destinatarului.
+
+## Backup si recuperare
+
+```bash
+bash scripts/03-backup.sh
+```
+
+Backupul contine:
+
+- baza SQLite, inclusiv outbox-ul si operatiile procesate;
+- cheile Data Protection folosite de aplicatie.
+
+**Fotografiile din Blob Storage nu sunt incluse.** Ele trebuie exportate separat inaintea stergerii storage-ului.
+
+Backupul nu include mesajele aflate in brokerul Service Bus. Procedurile de restaurare si reprogamare a operatiilor neprocesate sunt descrise in documentatia de deployment si mesagerie.
+
+Nu sterge resursele care contin date inainte de verificarea backupurilor si a exportului fotografiilor.
+
+## Oprirea VM-ului
+
+```bash
+bash scripts/04-vm.sh stop
+bash scripts/04-vm.sh status
+```
+
+Scriptul foloseste dezalocarea VM-ului. In aceasta stare, site-ul si worker-ele aplicatiei nu ruleaza. Datele de pe disc sunt pastrate, iar Blob Storage si Service Bus raman resurse separate.
+
+Dezalocarea reduce consumul asociat procesarii VM-ului, dar nu elimina costurile tuturor resurselor.
+
+## Stadiul validarii
+
+Au fost verificate:
+
+- compilarea si publicarea pentru Linux x64;
+- deployment-ul pe VM-ul existent;
+- accesul HTTPS si reinnoirea simulata a certificatului;
+- incarcarea si vizualizarea fotografiilor in Azure;
+- filtrele si pagina Anunturile mele;
+- autorizarea si protectia CSRF prin cereri HTTP directe;
+- procesarea locala a duplicatelor si recuperarea dupa un send neconfirmat;
+- notificarea prin Service Bus pentru publicare, revendicare si acceptare;
+- corelarea trimiterii si procesarii prin identificatorul din loguri;
+- backupul si dezalocarea VM-ului.
+
+**Recrearea completa a infrastructurii de la zero ramane de verificat separat.** Functionarea scriptului de actualizare nu reprezinta validarea unei recreari complete.
 
 ## Documentatie
-[Specificatia functionala](Functionalitati.docx)
+
+- [Specificatia functionala](Functionalitati.docx)
+- [Deployment, backup si administrare](scripts/README.md)
+- [Notificari prin Azure Service Bus](docs/servicebus.md)
