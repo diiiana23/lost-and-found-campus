@@ -96,7 +96,9 @@ public static class AnnouncementEndpoints
                     l.Name,
                     u.DisplayName,
                     a.AuthorId,
-                    a.CreatedAtUtc
+                    a.CreatedAtUtc,
+                    a.CategoryId,
+                    a.LocationId
                 FROM Announcements a
                 JOIN Categories c ON c.CategoryId = a.CategoryId
                 JOIN Locations l ON l.LocationId = a.LocationId
@@ -140,7 +142,9 @@ public static class AnnouncementEndpoints
                     isMine = reader.GetString(8) ==
                         context.User.FindFirstValue(
                             ClaimTypes.NameIdentifier),
-                    createdAtUtc = reader.GetString(9)
+                    createdAtUtc = reader.GetString(9),
+                    categoryId = reader.GetInt64(10),
+                    locationId = reader.GetInt64(11)
                 });
             }
 

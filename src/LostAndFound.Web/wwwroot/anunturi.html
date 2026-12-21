@@ -87,8 +87,7 @@
 
     <div id="content" hidden>
       <section>
-        <h2>Adauga anunt</h2>
-
+        <h2 id="formHeading">Adauga anunt</h2>
         <form id="createForm">
           <div class="row">
             <div>
@@ -128,8 +127,11 @@
           </div>
 
           <button id="save" type="submit">Publica anuntul</button>
-          <p id="saveMessage" role="status"></p>
-        </form>
+          <button id="cancelEdit" type="button" hidden>
+            Renunta la editare
+          </button>
+          
+          <p id="saveMessage" role="status"></p>        </form>
       </section>
 
       <section>
@@ -186,6 +188,7 @@
     let page = 1;
     let loading = false;
     let saving = false;
+    let editingId = null;
 
     async function api(url, options = {}) {
       const response = await fetch(url, {
@@ -228,6 +231,45 @@
       }
 
       return element;
+    }
+
+    function resetEditor() {
+      editingId = null;
+      el("createForm").reset();
+      el("formHeading").textContent = "Adauga anunt";
+      el("save").textContent = "Publica anuntul";
+      el("cancelEdit").hidden = true;
+    }
+
+    el("cancelEdit").addEventListener("click", () => {
+      if (saving) return;
+
+      resetEditor();
+      el("saveMessage").textContent = "";
+    });
+
+    function editAnnouncement(item) {
+      if (saving) return;
+
+      editingId = item.id;
+
+      el("title").value = item.title;
+      el("description").value = item.description;
+      el("type").value = item.type;
+      el("eventDate").value = item.eventDate;
+      el("category").value = String(item.categoryId);
+      el("location").value = String(item.locationId);
+
+      el("formHeading").textContent = "Editeaza anuntul";
+      el("save").textContent = "Salveaza modificarile";
+      el("cancelEdit").hidden = false;
+      el("saveMessage").textContent = "";
+
+      el("createForm").scrollIntoView({
+        behavior: "smooth"
+      });
+
+      el("title").focus({ preventScroll: true });
     }
 
     async function loadList() {
@@ -279,6 +321,19 @@
             createText("p", item.description, "description")
           );
 
+          if (item.isMine) {
+            const editButton = document.createElement("button");
+
+            editButton.type = "button";
+            editButton.textContent = "Editeaza";
+
+            editButton.addEventListener("click", () => {
+              editAnnouncement(item);
+            });
+
+            card.append(editButton);
+          }
+
           el("list").append(card);
         }
 
@@ -327,17 +382,28 @@
 
       saving = true;
       el("save").disabled = true;
-      el("saveMessage").textContent = "Se publica...";
+
+      const wasEditing = editingId !== null;
+
+      el("saveMessage").textContent = wasEditing
+        ? "Se salveaza..."
+        : "Se publica...";
 
       try {
         const { token } = await api("/api/auth/csrf");
 
-        await api("/api/announcements", {
-          method: "POST",
+        const url = wasEditing
+          ? "/api/announcements/" + editingId
+          : "/api/announcements";
+
+        await api(url, {
+          method: wasEditing ? "PUT" : "POST",
+
           headers: {
             "Content-Type": "application/json",
             "X-CSRF-TOKEN": token
           },
+
           body: JSON.stringify({
             title: el("title").value,
             description: el("description").value,
@@ -348,8 +414,11 @@
           })
         });
 
-        el("createForm").reset();
-        el("saveMessage").textContent = "Anunt publicat!";
+        resetEditor();
+
+        el("saveMessage").textContent = wasEditing
+          ? "Anunt actualizat!"
+          : "Anunt publicat!";
 
         el("filters").reset();
         page = 1;

@@ -300,6 +300,7 @@ app.MapPost("/api/auth/logout", async (HttpContext context) =>
 }).RequireAuthorization();
 
 app.MapAnnouncementEndpoints(connectionString);
+app.MapAnnouncementEditEndpoints(connectionString);
 
 app.Run();
 
