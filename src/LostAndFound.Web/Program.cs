@@ -299,6 +299,8 @@ app.MapPost("/api/auth/logout", async (HttpContext context) =>
     return Results.Ok(new { message = "Te-ai deconectat." });
 }).RequireAuthorization();
 
+app.MapAnnouncementEndpoints(connectionString);
+
 app.Run();
 
 record RegisterRequest(

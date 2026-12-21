@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anunturi | Lost &amp; Found Campus</title>
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f3f5f9;
+      color: #172033;
+      margin: 0;
+      padding: 24px;
+    }
+
+    main {
+      max-width: 950px;
+      margin: auto;
+    }
+
+    section, article {
+      background: white;
+      border-radius: 12px;
+      padding: 24px;
+      margin: 20px 0;
+    }
+
+    label {
+      display: block;
+      margin: 12px 0 6px;
+    }
+
+    input, select, textarea, button {
+      font: inherit;
+      padding: 10px;
+      box-sizing: border-box;
+      border-radius: 7px;
+      border: 1px solid #cbd2df;
+      width: 100%;
+    }
+
+    button {
+      background: #2457d6;
+      color: white;
+      border: 0;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 16px;
+    }
+
+    .description {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    h2, h3 {
+      overflow-wrap: anywhere;
+    }
+
+    a {
+      color: #2457d6;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>Lost &amp; Found Campus</h1>
+    <a href="/">Contul meu / Deconectare</a>
+
+    <p id="message" role="status">Se verifica sesiunea...</p>
+
+    <div id="content" hidden>
+      <section>
+        <h2>Adauga anunt</h2>
+
+        <form id="createForm">
+          <div class="row">
+            <div>
+              <label for="type">Tip</label>
+              <select id="type" required>
+                <option value="Lost">Pierdut</option>
+                <option value="Found">Gasit</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="eventDate">Data pierderii / gasirii</label>
+              <input id="eventDate" type="date" required>
+            </div>
+          </div>
+
+          <label for="title">Titlu</label>
+          <input id="title" maxlength="150" required>
+
+          <label for="description">Descriere</label>
+          <textarea
+            id="description"
+            rows="4"
+            maxlength="2000"
+            required></textarea>
+
+          <div class="row">
+            <div>
+              <label for="category">Categorie</label>
+              <select id="category" required></select>
+            </div>
+
+            <div>
+              <label for="location">Locatie</label>
+              <select id="location" required></select>
+            </div>
+          </div>
+
+          <button id="save" type="submit">Publica anuntul</button>
+          <p id="saveMessage" role="status"></p>
+        </form>
+      </section>
+
+      <section>
+        <h2>Anunturi active</h2>
+
+        <form id="filters">
+          <div class="row">
+            <div>
+              <label for="filterType">Tip</label>
+              <select id="filterType">
+                <option value="">Toate</option>
+                <option value="Lost">Pierdute</option>
+                <option value="Found">Gasite</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="filterCategory">Categorie</label>
+              <select id="filterCategory"></select>
+            </div>
+
+            <div>
+              <label for="filterLocation">Locatie</label>
+              <select id="filterLocation"></select>
+            </div>
+          </div>
+
+          <button id="filterButton" type="submit">
+            Aplica filtrele
+          </button>
+        </form>
+
+        <p id="listMessage" role="status"></p>
+        <div id="list"></div>
+
+        <div class="row">
+          <button id="previous" type="button" disabled>
+            Pagina anterioara
+          </button>
+
+          <button id="next" type="button" disabled>
+            Pagina urmatoare
+          </button>
+        </div>
+
+        <p id="pageLabel"></p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const el = (id) => document.getElementById(id);
+
+    let page = 1;
+    let loading = false;
+    let saving = false;
+
+    async function api(url, options = {}) {
+      const response = await fetch(url, {
+        cache: "no-store",
+        ...options
+      });
+
+      if (response.status === 401) {
+        location.replace("/");
+        throw new Error("Autentifica-te din nou.");
+      }
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+
+        throw new Error(
+          body.error || "Cererea nu a reusit."
+        );
+      }
+
+      return response.json();
+    }
+
+    function fillOptions(id, items, firstLabel) {
+      const select = el(id);
+
+      select.replaceChildren(new Option(firstLabel, ""));
+
+      for (const item of items) {
+        select.add(new Option(item.name, item.id));
+      }
+    }
+
+    function createText(tag, value, className) {
+      const element = document.createElement(tag);
+      element.textContent = value;
+
+      if (className) {
+        element.className = className;
+      }
+
+      return element;
+    }
+
+    async function loadList() {
+      if (loading) return;
+
+      loading = true;
+      el("previous").disabled = true;
+      el("next").disabled = true;
+      el("filterButton").disabled = true;
+      el("listMessage").textContent = "Se incarca anunturile...";
+      el("list").replaceChildren();
+
+      try {
+        const query = new URLSearchParams({
+          page: String(page)
+        });
+
+        const filters = [
+          ["filterType", "type"],
+          ["filterCategory", "categoryId"],
+          ["filterLocation", "locationId"]
+        ];
+
+        for (const [field, parameter] of filters) {
+          if (el(field).value) {
+            query.set(parameter, el(field).value);
+          }
+        }
+
+        const data = await api("/api/announcements?" + query);
+
+        for (const item of data.items) {
+          const card = document.createElement("article");
+          const typeLabel = item.type === "Lost"
+            ? "Pierdut"
+            : "Gasit";
+
+          card.append(
+            createText("h3", item.title),
+            createText(
+              "p",
+              `${typeLabel} | ${item.category} | ${item.location}`
+            ),
+            createText(
+              "p",
+              `Data: ${item.eventDate} | Autor: ${item.author}` +
+              (item.isMine ? " (tu)" : "")
+            ),
+            createText("p", item.description, "description")
+          );
+
+          el("list").append(card);
+        }
+
+        el("listMessage").textContent = data.items.length
+          ? ""
+          : "Nu exista anunturi pentru aceste filtre.";
+
+        el("pageLabel").textContent = `Pagina ${data.page}`;
+        el("previous").disabled = page === 1;
+        el("next").disabled = !data.hasMore;
+      } catch (error) {
+        el("listMessage").textContent = error.message;
+      } finally {
+        loading = false;
+        el("filterButton").disabled = false;
+      }
+    }
+
+    el("filters").addEventListener("submit", (event) => {
+      event.preventDefault();
+
+      if (!loading) {
+        page = 1;
+        loadList();
+      }
+    });
+
+    el("previous").addEventListener("click", () => {
+      if (!loading && page > 1) {
+        page--;
+        loadList();
+      }
+    });
+
+    el("next").addEventListener("click", () => {
+      if (!loading) {
+        page++;
+        loadList();
+      }
+    });
+
+    el("createForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      if (saving) return;
+
+      saving = true;
+      el("save").disabled = true;
+      el("saveMessage").textContent = "Se publica...";
+
+      try {
+        const { token } = await api("/api/auth/csrf");
+
+        await api("/api/announcements", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-TOKEN": token
+          },
+          body: JSON.stringify({
+            title: el("title").value,
+            description: el("description").value,
+            type: el("type").value,
+            eventDate: el("eventDate").value,
+            categoryId: Number(el("category").value),
+            locationId: Number(el("location").value)
+          })
+        });
+
+        el("createForm").reset();
+        el("saveMessage").textContent = "Anunt publicat!";
+
+        el("filters").reset();
+        page = 1;
+
+        await loadList();
+      } catch (error) {
+        el("saveMessage").textContent = error.message;
+      } finally {
+        saving = false;
+        el("save").disabled = false;
+      }
+    });
+
+    async function start() {
+      try {
+        await api("/api/auth/me");
+
+        const data = await api("/api/lookups");
+
+        fillOptions(
+          "category", data.categories, "Alege categoria"
+        );
+
+        fillOptions(
+          "location", data.locations, "Alege locatia"
+        );
+
+        fillOptions(
+          "filterCategory", data.categories, "Toate"
+        );
+
+        fillOptions(
+          "filterLocation", data.locations, "Toate"
+        );
+
+        el("content").hidden = false;
+        el("message").textContent = "";
+
+        await loadList();
+      } catch (error) {
+        el("message").textContent = error.message;
+      }
+    }
+
+    start();
+  </script>
+</body>
+</html>
