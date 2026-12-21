@@ -103,7 +103,8 @@ blobOptions.Retry.NetworkTimeout = TimeSpan.FromSeconds(20);
 blobOptions.Retry.MaxRetries = 1;
 
 builder.Services.AddSingleton(new BlobContainerClient(
-    new Uri("https://stlf317562778.blob.core.windows.net/photos"),
+    new Uri(builder.Configuration["Storage:ContainerUri"]
+        ?? "https://stlf317562778.blob.core.windows.net/photos"),
     storageCredential,
     blobOptions));
 
