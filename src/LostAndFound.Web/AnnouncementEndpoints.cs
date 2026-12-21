@@ -68,12 +68,18 @@ public static class AnnouncementEndpoints
         {
             var currentPage = page ?? 1;
             var selectedStatus = status ?? "Active";
+            
+            if (selectedStatus == "Hidden" &&
+              !context.User.IsInRole("Moderator"))
+          {
+            return Results.Forbid();
+          }
 
-            if ((selectedStatus is not ("Active" or "Resolved")) ||
-                (type is not null && type is not ("Lost" or "Found")) ||
-              categoryId is <= 0 ||
-              locationId is <= 0 ||
-              currentPage is < 1 or > 10000)
+            if ((selectedStatus is not ("Active" or "Resolved" or "Hidden")) ||
+              (type is not null && type is not ("Lost" or "Found")) ||
+            categoryId is <= 0 ||
+            locationId is <= 0 ||
+            currentPage is < 1 or > 10000)
           {
             return Results.BadRequest(new
             {
@@ -117,7 +123,8 @@ public static class AnnouncementEndpoints
                               AND accepted.Status = 'Accepted'
                         )
                     ) AS CanClaim,
-                    a.Status
+                    a.Status,
+                    a.HiddenReason
                 FROM Announcements a
                 JOIN Categories c ON c.CategoryId = a.CategoryId
                 JOIN Locations l ON l.LocationId = a.LocationId
@@ -171,7 +178,10 @@ public static class AnnouncementEndpoints
                     categoryId = reader.GetInt64(10),
                     locationId = reader.GetInt64(11),
                     canClaim = reader.GetInt64(12) == 1,
-                    status = reader.GetString(13)
+                    status = reader.GetString(13),
+                    hiddenReason = reader.IsDBNull(14)
+                        ? null
+                        : reader.GetString(14)
                 });
             }
 

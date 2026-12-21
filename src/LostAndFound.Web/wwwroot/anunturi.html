@@ -194,6 +194,7 @@
     let page = 1;
     let loading = false;
     let saving = false;
+    let currentRole = "Student";
     let editingId = null;
 
     async function api(url, options = {}) {
@@ -290,9 +291,10 @@
       const viewButton = document.createElement("button");
 
       viewButton.type = "button";
-      viewButton.textContent = item.isMine
-        ? "Vezi revendicarile primite"
-        : "Vezi revendicarea mea";
+      viewButton.textContent =
+        (item.isMine || currentRole === "Moderator")
+          ? "Vezi revendicarile"
+          : "Vezi revendicarea mea";
 
       async function showClaims() {
         const data = await api(
@@ -537,6 +539,73 @@
       card.append(button);
     }
 
+    function addModerationControl(card, item) {
+      if (currentRole !== "Moderator" || item.status === "Hidden") {
+        return;
+      }
+
+      const form = document.createElement("form");
+      const label = document.createElement("label");
+
+      label.textContent = "Motivul ascunderii (obligatoriu)";
+
+      const reason = document.createElement("textarea");
+      reason.required = true;
+      reason.maxLength = 1000;
+      reason.rows = 2;
+
+      label.append(reason);
+
+      const button = document.createElement("button");
+      button.type = "submit";
+      button.textContent = "Ascunde anuntul";
+
+      const feedback = createText("p", "");
+      feedback.setAttribute("role", "status");
+
+      form.append(label, button, feedback);
+
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        if (button.disabled || saving || loading) return;
+
+        button.disabled = true;
+
+        try {
+          const { token } = await api("/api/auth/csrf");
+
+          await api(`/api/announcements/${item.id}/hide`, {
+            method: "PUT",
+
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRF-TOKEN": token
+            },
+
+            body: JSON.stringify({
+              reason: reason.value
+            })
+          });
+
+          if (editingId === item.id) {
+            resetEditor();
+          }
+
+          el("message").textContent =
+            "Anunt ascuns. Il gasesti la starea Ascunse.";
+
+          await loadList();
+        } catch (error) {
+          feedback.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      card.append(form);
+    }
+
     async function loadList() {
       if (loading) return;
 
@@ -603,10 +672,21 @@
           card.append(
             createText(
               "p",
-              "Stare: " + (item.status === "Resolved" ? "Rezolvat" : "Activ")
+              "Stare: " + ({
+                Active: "Activ",
+                Resolved: "Rezolvat",
+                Hidden: "Ascuns"
+              }[item.status])
             )
           );
 
+          if (item.status === "Hidden") {
+            card.append(
+              createText("p", "Motiv: " + item.hiddenReason)
+            );
+          }
+
+          addModerationControl(card, item);
           addResolveControl(card, item);
           addClaimControls(card, item);
           el("list").append(card);
@@ -709,7 +789,12 @@
 
     async function start() {
       try {
-        await api("/api/auth/me");
+        const user = await api("/api/auth/me");
+        currentRole = user.role;
+
+        if (currentRole === "Moderator") {
+          el("filterStatus").add(new Option("Ascunse", "Hidden"));
+        }
 
         const data = await api("/api/lookups");
 
