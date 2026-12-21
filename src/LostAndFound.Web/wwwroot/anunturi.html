@@ -272,6 +272,150 @@
       el("title").focus({ preventScroll: true });
     }
 
+    function addClaimControls(card, item) {
+      if (item.type !== "Found") return;
+
+      const area = document.createElement("div");
+      const feedback = createText("p", "");
+      feedback.setAttribute("role", "status");
+
+      const claimsList = document.createElement("div");
+      const viewButton = document.createElement("button");
+
+      viewButton.type = "button";
+      viewButton.textContent = item.isMine
+        ? "Vezi revendicarile primite"
+        : "Vezi revendicarea mea";
+
+      async function showClaims() {
+        const data = await api(
+          `/api/announcements/${item.id}/claims`
+        );
+
+        claimsList.replaceChildren();
+
+        if (data.items.length === 0) {
+          claimsList.append(
+            createText("p", "Nu exista revendicari vizibile.")
+          );
+          return;
+        }
+
+        const statuses = {
+          Pending: "In asteptare",
+          Accepted: "Acceptata",
+          Rejected: "Respinsa",
+          Closed: "Inchisa"
+        };
+
+        for (const claim of data.items) {
+          const entry = document.createElement("div");
+
+          entry.append(
+            createText(
+              "h4",
+              `${claim.applicant} — ${statuses[claim.status] || claim.status}`
+            ),
+            createText("p", claim.details, "description")
+          );
+
+          claimsList.append(entry);
+        }
+      }
+
+      viewButton.addEventListener("click", async () => {
+        viewButton.disabled = true;
+        feedback.textContent = "";
+
+        try {
+          await showClaims();
+        } catch (error) {
+          feedback.textContent = error.message;
+        } finally {
+          viewButton.disabled = false;
+        }
+      });
+
+      if (!item.isMine) {
+        const toggleButton = document.createElement("button");
+        toggleButton.type = "button";
+        toggleButton.textContent = "Revendica obiectul";
+
+        const form = document.createElement("form");
+        form.hidden = true;
+
+        const label = document.createElement("label");
+        label.textContent =
+          "Descrie detalii care pot demonstra ca obiectul iti apartine.";
+
+        const details = document.createElement("textarea");
+        details.required = true;
+        details.maxLength = 2000;
+        details.rows = 3;
+
+        label.append(details);
+
+        const sendButton = document.createElement("button");
+        sendButton.type = "submit";
+        sendButton.textContent = "Trimite revendicarea";
+
+        form.append(label, sendButton);
+
+        toggleButton.addEventListener("click", () => {
+          form.hidden = !form.hidden;
+        });
+
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+
+          if (sendButton.disabled) return;
+
+          sendButton.disabled = true;
+          feedback.textContent = "Se trimite...";
+          let sent = false;
+
+          try {
+            const { token } = await api("/api/auth/csrf");
+
+            await api(`/api/announcements/${item.id}/claims`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-TOKEN": token
+              },
+              body: JSON.stringify({
+                details: details.value
+              })
+            });
+
+            sent = true;
+            form.reset();
+            form.hidden = true;
+            toggleButton.disabled = true;
+            feedback.textContent = "Revendicare trimisa!";
+          } catch (error) {
+            feedback.textContent = error.message;
+          } finally {
+            sendButton.disabled = false;
+          }
+
+          if (sent) {
+            try {
+              await showClaims();
+            } catch {
+              feedback.textContent =
+                "Revendicare trimisa. Apasa «Vezi revendicarea mea» pentru verificare.";
+            }
+          }
+        });
+
+        area.append(toggleButton, form);
+      }
+
+      area.append(viewButton, feedback, claimsList);
+      card.append(area);
+    }
+
     async function loadList() {
       if (loading) return;
 
@@ -334,6 +478,7 @@
             card.append(editButton);
           }
 
+          addClaimControls(card, item);
           el("list").append(card);
         }
 
