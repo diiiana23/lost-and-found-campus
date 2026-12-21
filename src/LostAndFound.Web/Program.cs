@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
+using Azure.Identity;
+using Azure.Storage.Blobs;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -60,15 +62,38 @@ builder.Services.AddAntiforgery(options =>
 
 builder.Services.AddRateLimiter(options =>
 {
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+  options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-    options.AddFixedWindowLimiter("auth", limiter =>
-    {
-        limiter.PermitLimit = 10;
-        limiter.Window = TimeSpan.FromMinutes(1);
-        limiter.QueueLimit = 0;
-    });
+  options.AddFixedWindowLimiter("auth", limiter =>
+  {
+    limiter.PermitLimit = 10;
+    limiter.Window = TimeSpan.FromMinutes(1);
+    limiter.QueueLimit = 0;
+  });
 });
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 6 * 1024 * 1024;
+});
+
+Azure.Core.TokenCredential storageCredential =
+    builder.Environment.IsDevelopment()
+        ? new AzureCliCredential(new AzureCliCredentialOptions
+        {
+            ProcessTimeout = TimeSpan.FromSeconds(15)
+        })
+        : new ManagedIdentityCredential(
+            ManagedIdentityId.SystemAssigned);
+
+var blobOptions = new BlobClientOptions();
+blobOptions.Retry.NetworkTimeout = TimeSpan.FromSeconds(20);
+blobOptions.Retry.MaxRetries = 1;
+
+builder.Services.AddSingleton(new BlobContainerClient(
+    new Uri("https://stlf317562778.blob.core.windows.net/photos"),
+    storageCredential,
+    blobOptions));
 
 var app = builder.Build();
 
@@ -307,6 +332,7 @@ app.MapAnnouncementResolveEndpoints(connectionString);
 app.MapNotificationEndpoints(connectionString);
 app.MapFollowedLocationEndpoints(connectionString);
 app.MapModerationEndpoints(connectionString);
+app.MapPhotoEndpoints(connectionString);
 
 app.Run();
 

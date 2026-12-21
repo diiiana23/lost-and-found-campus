@@ -124,7 +124,8 @@ public static class AnnouncementEndpoints
                         )
                     ) AS CanClaim,
                     a.Status,
-                    a.HiddenReason
+                    a.HiddenReason,
+                    (a.PhotoBlobName IS NOT NULL) AS HasPhoto
                 FROM Announcements a
                 JOIN Categories c ON c.CategoryId = a.CategoryId
                 JOIN Locations l ON l.LocationId = a.LocationId
@@ -181,7 +182,8 @@ public static class AnnouncementEndpoints
                     status = reader.GetString(13),
                     hiddenReason = reader.IsDBNull(14)
                         ? null
-                        : reader.GetString(14)
+                        : reader.GetString(14),
+                    hasPhoto = reader.GetInt64(15) == 1
                 });
             }
 

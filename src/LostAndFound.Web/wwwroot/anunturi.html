@@ -606,6 +606,101 @@
       card.append(form);
     }
 
+    function addPhotoControls(card, item) {
+      if (item.hasPhoto) {
+        const image = document.createElement("img");
+
+        image.src = `/api/announcements/${item.id}/photo`;
+        image.alt = "Fotografie: " + item.title;
+        image.loading = "lazy";
+
+        image.style.cssText =
+          "display:block;max-width:100%;max-height:350px;" +
+          "object-fit:contain;margin:16px 0";
+
+        const errorMessage = createText("p", "");
+
+        image.addEventListener("error", () => {
+          image.hidden = true;
+          errorMessage.textContent =
+            "Fotografia nu poate fi incarcata momentan.";
+        });
+
+        card.append(image, errorMessage);
+      }
+
+      if (!item.isMine || item.status !== "Active") return;
+
+      const form = document.createElement("form");
+      const label = document.createElement("label");
+
+      label.textContent =
+        "Fotografie JPEG/PNG (maximum 5 MB, 4096 x 4096 pixeli)";
+
+      const file = document.createElement("input");
+
+      file.type = "file";
+      file.accept = "image/jpeg,image/png";
+      file.required = true;
+
+      label.append(file);
+
+      const button = document.createElement("button");
+
+      button.type = "submit";
+      button.textContent = item.hasPhoto
+        ? "Inlocuieste fotografia"
+        : "Adauga fotografie";
+
+      const feedback = createText("p", "");
+      feedback.setAttribute("role", "status");
+
+      form.append(label, button, feedback);
+
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        if (button.disabled || saving || loading) return;
+
+        const selected = file.files[0];
+
+        if (!selected || selected.size > 5 * 1024 * 1024) {
+          feedback.textContent =
+            "Alege o fotografie de maximum 5 MB.";
+          return;
+        }
+
+        button.disabled = true;
+        feedback.textContent = "Se incarca fotografia...";
+
+        try {
+          const { token } = await api("/api/auth/csrf");
+
+          const data = new FormData();
+          data.append("photo", selected);
+
+          await api(`/api/announcements/${item.id}/photo`, {
+            method: "POST",
+            headers: {
+              "X-CSRF-TOKEN": token
+            },
+            body: data
+          });
+
+          el("message").textContent =
+            "Fotografie salvata in Azure.";
+
+          await loadList();
+        } catch (error) {
+          feedback.textContent = error.message;
+        } finally {
+          button.disabled = false;
+        }
+      });
+
+      card.append(form);
+    }
+
     async function loadList() {
       if (loading) return;
 
@@ -685,7 +780,7 @@
               createText("p", "Motiv: " + item.hiddenReason)
             );
           }
-
+          addPhotoControls(card, item);
           addModerationControl(card, item);
           addResolveControl(card, item);
           addClaimControls(card, item);
