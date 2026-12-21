@@ -99,6 +99,8 @@ def main():
                 owner, student, stranger, moderator = (clients[n] for n in ('owner', 'student', 'stranger', 'moderator'))
                 payload = dict(title='Chei de test', description='Descriere de test', type='Found',
                                eventDate='2026-12-01', categoryId=1, locationId=1)
+                student.expect(200, '/api/followed-locations', method='PUT', body={'locationIds': [1]})
+                owner.expect(200, '/api/followed-locations', method='PUT', body={'locationIds': [1]})
                 ann = owner.expect(201, '/api/announcements', method='POST', body=payload)['id']
                 other = student.expect(201, '/api/announcements', method='POST', body=payload)['id']
                 path = '/api/announcements/' + ann
@@ -141,6 +143,20 @@ def main():
                     db.execute('UPDATE Announcements SET PhotoBlobName=? WHERE AnnouncementId=?', ('fixture.jpg', ann))
                 stranger.expect(404, path + '/photo')
                 assert 'Anunturile mele' in owner.expect(200, '/anunturi.html?mine=true')
+                # Worker-ul local trebuie sa livreze toate evenimentele, fara a notifica autorul pentru propriul anunt.
+                for _ in range(100):
+                    own_notifications = owner.expect(200, '/api/notifications')['items']
+                    student_notifications = student.expect(200, '/api/notifications')['items']
+                    if len(own_notifications) == 3 and len(student_notifications) == 2:
+                        break
+                    time.sleep(.1)
+                else:
+                    raise AssertionError(('Notificari lipsa sau duplicate', own_notifications, student_notifications))
+                assert stranger.expect(200, '/api/notifications')['items'] == []
+                read_id = student_notifications[0]['id']
+                student.expect(200, '/api/notifications/' + read_id + '/read', method='PUT')
+                assert any(n['id'] == read_id and n['isRead'] for n in student.expect(200, '/api/notifications')['items'])
+                print('OK: notificari asincrone locale, destinatari si marcare citita.')
                 print('OK: lista proprie, filtre UTC, revendicare acceptata, anunturi ascunse, autorizare si CSRF.')
             finally:
                 process.terminate()

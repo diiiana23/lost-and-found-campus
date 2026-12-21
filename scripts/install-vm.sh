@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Rulat de 02-deploy.sh pe VM, cu sudo; nu se ruleaza pe Mac.
 set -euo pipefail
-[[ "$EUID" == 0 && $# == 4 ]] || { echo 'Utilizare interna: sudo bash install-vm.sh stage fqdn container-uri email'; exit 1; }
-stage="$1"; fqdn="$2"; container_uri="$3"; email="$4"
+[[ "$EUID" == 0 && $# == 6 ]] || { echo 'Utilizare interna: sudo bash install-vm.sh stage fqdn container-uri email servicebus-fqdn queue'; exit 1; }
+stage="$1"; fqdn="$2"; container_uri="$3"; email="$4"; servicebus_fqdn="$5"; servicebus_queue="$6"
 exec 9>/run/lock/lostfound-deploy.lock
 flock -n 9 || { echo 'Alt deployment ruleaza deja.'; exit 1; }
 [[ -d "$stage/app" && -f "$stage/sql/01-schema.sql" ]] || exit 1
@@ -34,6 +34,8 @@ else
   mv "$new_db" "$db"
 fi
 [[ "$(sudo -u lostfound sqlite3 "$db" 'PRAGMA integrity_check;')" == ok ]]
+# Migratie aditiva: se poate repeta; backupul de mai sus precede orice schimbare.
+sudo -u lostfound sqlite3 -bail "$db" ".timeout 10000" < "$stage/sql/04-notification-outbox.sql"
 # Verifica schema folosita de aplicatie, fara a reaplica scripturi peste date existente.
 sudo -u lostfound sqlite3 -bail "$db" 'SELECT count(*) FROM Users; SELECT count(*) FROM UserCredentials; SELECT count(*) FROM Announcements;' >/dev/null
 
@@ -133,6 +135,9 @@ Environment=ASPNETCORE_URLS=http://127.0.0.1:5000
 Environment=Database__Path=/var/lib/lostfound/lostfound.db
 Environment=DataProtection__Path=/var/lib/lostfound/keys
 Environment=Storage__ContainerUri=$container_uri
+Environment=Notifications__Mode=ServiceBus
+Environment=ServiceBus__FullyQualifiedNamespace=$servicebus_fqdn
+Environment=ServiceBus__QueueName=$servicebus_queue
 Restart=on-failure
 RestartSec=5
 UMask=0077

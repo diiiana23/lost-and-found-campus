@@ -4,7 +4,7 @@ Ruleaza comenzile din radacina repository-ului, in terminalul Mac. `install-vm.s
 
 ## Pregatire o singura data
 
-Pune folderul `scripts` langa `src` si `sql`. Aplica modificarea de configuratie din `deployment-config.patch`, apoi:
+Folderul `scripts` se afla langa `src` si `sql`. Pentru o clona noua, creeaza configuratia locala:
 
 ```bash
 cp scripts/config.example.sh scripts/config.local.sh
@@ -26,6 +26,9 @@ ssh -i ~/Downloads/vm-lostfound-dev_key.pem azureuser@lostfound-diana23.austriae
 Pentru masina existenta, amprenta verificata prin Azure este `SHA256:/Qi4xcP8V9Faavfe8tnNFcly/pTdOY+uxpFpmOADqRk`. Accepta numai daca valoarea coincide. Dupa conectare ruleaza `exit` pentru a reveni pe Mac. Pentru o VM recreata verifica noua amprenta prin Azure.
 
 ```bash
+# O singura data inainte de primul deployment cu coada:
+bash scripts/05-servicebus.sh
+# La fiecare actualizare:
 bash scripts/03-backup.sh
 bash scripts/02-deploy.sh
 ```
@@ -108,3 +111,7 @@ Stop foloseste `az vm deallocate`. Calculul nu mai este taxat in starea dealloca
 Pachetul a fost verificat local: sintaxa Bash, aplicarea patchului, compilarea configuratiei si initializarea/backupul SQLite. Compilarea a reusit cu un avertisment NU1900: verificarea online a vulnerabilitatilor NuGet nu a fost disponibila. Nu s-a executat un deployment cloud din aceste scripturi in timpul pregatirii. Prima executie pe VM-ul existent valideaza actualizarea; recrearea completa va trebui verificata separat cand decizi sa refaci infrastructura. Nu promite recreare testata pana nu ai parcurs-o.
 
 Documentatie actuala: [Azure CLI VM](https://learn.microsoft.com/cli/azure/vm/), [IP public](https://learn.microsoft.com/cli/azure/network/public-ip), [Certbot](https://certbot.eff.org/instructions?os=snap&ws=nginx).
+
+## Coada de notificari
+
+`01-provision.sh` include Service Bus Basic; `05-servicebus.sh` configureaza separat coada pe infrastructura existenta. `06-queue.sh status|logs` verifica procesarea; `retry-pending` reprogrameaza numai operatiile neprocesate dupa remedierea cauzei. Vezi [fluxul, testele si recuperarea](../docs/servicebus.md). Verificarea HTTP singura nu confirma livrarea mesajelor.

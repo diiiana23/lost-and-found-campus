@@ -67,6 +67,7 @@ if [[ -z "$roles" ]]; then
     --role "$role_id" --scope "$container_id" -o none
 fi
 az vm boot-diagnostics enable -g "$RESOURCE_GROUP" -n "$VM_NAME" -o none
+bash "$SCRIPT_DIR/05-servicebus.sh"
 printf '\nResurse pregatite. DNS: %s\n' "$FQDN"
 printf 'La o VM noua, verifica amprenta SSH inainte de prima conectare:\n'
 printf 'az vm run-command invoke -g %s -n %s --command-id RunShellScript --scripts '\''ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256'\'' --query "value[].message" -o tsv\n' "$RESOURCE_GROUP" "$VM_NAME"

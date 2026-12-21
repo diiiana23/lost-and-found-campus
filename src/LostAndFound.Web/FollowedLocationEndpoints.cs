@@ -155,7 +155,7 @@ public static class FollowedLocationEndpoints
             notification.Transaction = transaction;
 
             notification.CommandText = """
-                INSERT INTO Notifications
+                INSERT INTO NotificationOutbox
                 (NotificationId, RecipientId, AnnouncementId, Message)
                 VALUES ($id, $user, $announcement, $message);
                 """;

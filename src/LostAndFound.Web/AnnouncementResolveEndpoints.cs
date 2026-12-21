@@ -70,7 +70,7 @@ public static class AnnouncementResolveEndpoints
                 notification.Transaction = transaction;
 
                 notification.CommandText = """
-                    INSERT INTO Notifications
+                    INSERT INTO NotificationOutbox
                     (NotificationId, RecipientId, AnnouncementId, Message)
                     SELECT
                         $notification,

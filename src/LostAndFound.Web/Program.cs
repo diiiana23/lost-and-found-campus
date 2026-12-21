@@ -1,3 +1,4 @@
+using Azure.Messaging.ServiceBus;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.Data.Sqlite;
 using Microsoft.AspNetCore.Identity;
@@ -116,6 +117,33 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
     options.ForwardLimit = 1;
 });
+
+var notificationStore = new NotificationStore(connectionString);
+await notificationStore.InitializeAsync();
+builder.Services.AddSingleton(notificationStore);
+var messagingMode = builder.Configuration["Notifications:Mode"]
+    ?? (builder.Environment.IsDevelopment() ? "Local" : "ServiceBus");
+if (messagingMode == "ServiceBus")
+{
+    var serviceBusNamespace = builder.Configuration["ServiceBus:FullyQualifiedNamespace"];
+    if (string.IsNullOrWhiteSpace(serviceBusNamespace) ||
+        !System.Text.RegularExpressions.Regex.IsMatch(serviceBusNamespace,
+            @"^[a-zA-Z0-9-]+\.servicebus\.windows\.net$"))
+        throw new InvalidOperationException("Configureaza ServiceBus:FullyQualifiedNamespace pentru notificari.");
+    builder.Services.AddSingleton(_ => new ServiceBusClient(serviceBusNamespace, storageCredential,
+        new ServiceBusClientOptions
+        {
+            TransportType = ServiceBusTransportType.AmqpWebSockets,
+            RetryOptions = new ServiceBusRetryOptions
+            {
+                MaxRetries = 1, TryTimeout = TimeSpan.FromSeconds(20)
+            }
+        }));
+    builder.Services.AddHostedService<NotificationConsumer>();
+}
+else if (messagingMode != "Local" || !builder.Environment.IsDevelopment())
+    throw new InvalidOperationException("Notifications:Mode trebuie sa fie ServiceBus; Local este permis doar in Development.");
+builder.Services.AddHostedService<NotificationPublisher>();
 
 var app = builder.Build();
 

@@ -19,6 +19,13 @@ NSG_NAME="$VM_NAME-nsg"
 PUBLIC_IP_NAME="$VM_NAME-ip"
 VNET_NAME="vnet-$VM_REGION-1"
 SUBNET_NAME="snet-$VM_REGION-1"
+# Valorile implicite pastreaza compatibilitatea cu config.local.sh existent.
+SERVICE_BUS_NAMESPACE="${SERVICE_BUS_NAMESPACE:-sb-lostfound-diana23}"
+SERVICE_BUS_REGION="${SERVICE_BUS_REGION:-$STORAGE_REGION}"
+SERVICE_BUS_QUEUE="${SERVICE_BUS_QUEUE:-notifications}"
+[[ "$SERVICE_BUS_NAMESPACE" =~ ^[a-zA-Z][a-zA-Z0-9-]{4,48}[a-zA-Z0-9]$ ]] || die "Namespace Service Bus invalid."
+[[ "$SERVICE_BUS_REGION" =~ ^[a-z0-9]+$ && "$SERVICE_BUS_QUEUE" =~ ^[a-zA-Z0-9_-]+$ ]] || die "Regiune/coada Service Bus invalida."
+SERVICE_BUS_FQDN="$SERVICE_BUS_NAMESPACE.servicebus.windows.net"
 CONTAINER_URI="https://$STORAGE_ACCOUNT.blob.core.windows.net/photos"
 az_account() {
   need az

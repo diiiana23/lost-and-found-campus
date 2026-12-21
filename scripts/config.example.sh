@@ -13,3 +13,8 @@ LE_EMAIL="diana.alexandrescu23@gmail.com"
 # IP-ul public al conexiunii de pe Mac, urmat de /32. Actualizeaza daca se schimba.
 ADMIN_CIDR="82.76.173.158/32"
 BACKUP_DIR="$HOME/Documents/lostfound-backups"
+
+# Service Bus Basic: tarifare dupa operatii. Nu necesita connection string.
+SERVICE_BUS_NAMESPACE="sb-lostfound-diana23"
+SERVICE_BUS_REGION="germanywestcentral"
+SERVICE_BUS_QUEUE="notifications"

@@ -97,7 +97,7 @@ public static class ModerationEndpoints
                 notification.Transaction = transaction;
 
                 notification.CommandText = """
-                    INSERT INTO Notifications
+                    INSERT INTO NotificationOutbox
                     (NotificationId, RecipientId, AnnouncementId, Message)
                     VALUES ($notification, $user, $announcement, $message);
                     """;
